@@ -1810,11 +1810,16 @@ window.Sync = (function(){
     }catch(e){ console.warn('sync boot failed:',e); }
   }
   function signIn(){
+    // Popup everywhere: redirect flow breaks silently under Chrome storage
+    // partitioning (returns null result). Redirect only if popups are blocked.
     const provider=new F.GoogleAuthProvider();
-    const standalone=matchMedia('(display-mode: standalone)').matches;
-    const mobile=/Android|iPhone/i.test(navigator.userAgent);
-    (standalone||mobile ? F.signInWithRedirect(auth,provider) : F.signInWithPopup(auth,provider))
-      .catch(e=>toast('Sign-in failed: '+e.code));
+    F.signInWithPopup(auth,provider).catch(e=>{
+      if(e.code==='auth/popup-blocked'){
+        F.signInWithRedirect(auth,provider).catch(e2=>toast('Sign-in failed: '+e2.code));
+      } else if(e.code!=='auth/popup-closed-by-user' && e.code!=='auth/cancelled-popup-request'){
+        toast('Sign-in failed: '+e.code);
+      }
+    });
   }
   function mergeRecord(kind, rec){
     const arr=DB[KINDS[kind]||''] ; if(!arr||!rec||!rec.id) return false;
