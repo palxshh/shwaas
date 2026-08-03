@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0f14">
+<meta name="theme-color" content="#131013">
 <meta name="description" content="Shwaas — a quiet, honest breath tracker.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -14,22 +14,24 @@
    SHWAAS — design tokens (dark-only v1, validated on dark surface)
    ============================================================ */
 :root{
-  --bg:#0b0f14;
-  --surface:#141a22;
-  --surface-2:#1c242e;
-  --surface-3:#252f3b;
-  --border:rgba(255,255,255,.07);
-  --border-strong:rgba(255,255,255,.14);
-  --ink:#e9eef5;
-  --ink-2:#9aa7b8;
-  --ink-3:#5f6b7c;
-  --teal:#2dd4bf;        /* breath / streak / wins */
-  --teal-dim:rgba(45,212,191,.14);
-  --amber:#f2a33c;       /* cigarettes / counts */
-  --amber-dim:rgba(242,163,60,.14);
-  --coral:#f0524d;       /* money burnt / danger — validated vs amber (ΔE 18.1 normal, 12.6 CVD) */
-  --coral-dim:rgba(240,82,77,.13);
-  --blue:#6aa9ff;        /* neutral info accents */
+  /* SANGAM (v1.1): warm charcoal world · color law: warm = the habit, teal = healing */
+  --bg:#131013;
+  --surface:#1b1615;
+  --surface-2:#251d1a;
+  --surface-3:#2f2521;
+  --border:rgba(255,236,220,.07);
+  --border-strong:rgba(255,236,220,.15);
+  --ink:#f2e9e4;
+  --ink-2:#b3a49b;
+  --ink-3:#7d6f68;
+  --teal:#2dd4bf;        /* healing: ring, streak, milestones, wins */
+  --teal-dim:rgba(45,212,191,.13);
+  --amber:#f9b83a;       /* the habit: counts, log CTA — vs coral ΔE 19.2 normal, 14.7 CVD */
+  --amber-dim:rgba(249,184,58,.15);
+  --coral:#ef6a55;       /* debits / money burnt */
+  --coral-dim:rgba(239,106,85,.14);
+  --ember:#ff8a47;       /* the ember core */
+  --blue:#6aa9ff;        /* rare neutral info accents */
   --sos:#ff5a4e;
   --radius:16px;
   --radius-s:11px;
@@ -59,7 +61,7 @@ header.app{
   position:sticky;top:0;background:linear-gradient(var(--bg) 82%,transparent);z-index:30;
 }
 .brand{display:flex;align-items:baseline;gap:9px}
-.brand .dev{font-size:1.35rem;font-weight:700;color:var(--teal);line-height:1}
+.brand .dev{font-size:1.35rem;font-weight:700;color:#f0b28d;line-height:1}
 .brand .latin{font-size:.8rem;color:var(--ink-3);letter-spacing:.14em;text-transform:uppercase}
 .hdr-right{display:flex;align-items:center;gap:8px}
 .hdr-date{font-size:.8rem;color:var(--ink-3)}
@@ -75,10 +77,44 @@ main{display:block}
 .card h3{font-size:.72rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-bottom:10px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 
-/* ---------- streak hero ---------- */
-.streak-time{font-size:2.6rem;font-weight:700;letter-spacing:-.01em;line-height:1.1;color:var(--teal)}
-.streak-sub{font-size:.82rem;color:var(--ink-2);margin-top:6px}
-.streak-sub b{color:var(--ink);font-weight:600}
+/* ---------- ember + ring hero ---------- */
+.hero-wrap{display:flex;flex-direction:column;align-items:center;padding:6px 0 2px}
+.hero{width:228px;height:228px;position:relative;display:grid;place-items:center}
+.hero .ring{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 210deg, var(--teal) 0deg calc(var(--ringpct,0)*3.6deg), rgba(255,236,220,.08) calc(var(--ringpct,0)*3.6deg) 360deg);
+  -webkit-mask:radial-gradient(circle, transparent 65%, #000 66%, #000 69%, transparent 70%);
+  mask:radial-gradient(circle, transparent 65%, #000 66%, #000 69%, transparent 70%);}
+.hero .heat{position:absolute;inset:16px;border-radius:50%;
+  background:radial-gradient(circle at 50% 64%, rgba(255,138,71,var(--heat,0)) 0%, rgba(214,94,45,calc(var(--heat,0)*.4)) 42%, transparent 68%)}
+.hero .ember-core{position:absolute;bottom:42px;width:14px;height:14px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%, #ffd9a8, var(--ember) 55%, #b0432a);
+  box-shadow:0 0 18px 6px rgba(255,138,71,calc(var(--heat,0) + .06));
+  opacity:calc(.45 + var(--heat,0)*1.4)}
+.hero .ember-core.ash{background:radial-gradient(circle at 35% 35%, #cfd6d4, #8fa3a0 55%, #5c6b69);box-shadow:none;opacity:.8}
+.hero .clock{font-size:2.55rem;font-weight:750;letter-spacing:-.01em;position:relative;z-index:2;font-variant-numeric:tabular-nums}
+.hero-milestone{font-size:.76rem;color:var(--ink-3);margin-top:9px;text-align:center;padding:0 8px}
+.hero-milestone b{color:var(--teal);font-weight:650}
+.hero-record{font-size:.8rem;color:var(--ink-2);margin-top:5px;text-align:center}
+.hero-record b{color:var(--teal);font-weight:650}
+.hero-record .newrec{color:var(--teal);letter-spacing:.06em;font-weight:700}
+
+/* damage band */
+.damage{display:flex;gap:24px;align-items:flex-end;margin-top:16px}
+.damage .n{font-size:2.5rem;font-weight:750;line-height:1;color:var(--amber)}
+.damage .n.red{color:var(--coral)}
+.damage .k{font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-bottom:5px}
+.damage .side{margin-left:auto;text-align:right;font-size:.78rem;color:var(--ink-3);align-self:flex-end;line-height:1.5}
+
+/* danger window strip */
+.danger-strip{display:flex;gap:10px;align-items:center;background:var(--coral-dim);border:1px solid rgba(239,106,85,.4);border-radius:var(--radius-s);padding:10px 13px;margin-bottom:12px;font-size:.83rem}
+.danger-strip .txt{flex:1;line-height:1.4}
+.danger-strip b{color:var(--coral)}
+.danger-strip button{color:var(--ink-3);font-size:1rem;padding:4px}
+.danger-strip .sosgo{background:var(--sos);color:#fff;border-radius:8px;padding:7px 13px;font-size:.78rem;font-weight:700;letter-spacing:.06em}
+
+/* slip state */
+.slip-card{background:var(--teal-dim);border:1px solid rgba(45,212,191,.35);border-radius:var(--radius-s);padding:12px 14px;font-size:.86rem;line-height:1.5;margin-top:14px}
+.slip-card b{color:var(--teal)}
 
 /* ---------- today numbers ---------- */
 .today-row{display:flex;align-items:flex-end;gap:22px}
@@ -86,24 +122,24 @@ main{display:block}
 .bignum small{font-size:.95rem;font-weight:500;color:var(--ink-2);margin-left:4px}
 .money-num{font-size:1.6rem;font-weight:650;color:var(--coral);line-height:1.15}
 .lbl{font-size:.72rem;color:var(--ink-3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
-.basebar{margin-top:14px}
-.basebar .track{height:8px;border-radius:5px;background:var(--surface-2);overflow:hidden;display:flex}
-.basebar .fill{background:var(--amber);height:100%;border-radius:5px 0 0 5px}
-.basebar .over{background:var(--coral);height:100%}
-.basebar .cap{font-size:.75rem;color:var(--ink-3);margin-top:6px;display:flex;justify-content:space-between}
+.basebar{margin-top:14px;position:relative}
+.basebar .track{height:8px;border-radius:5px;background:var(--surface-2);display:flex;overflow:hidden}
+.basebar .fill{background:var(--amber);height:100%;border-radius:5px 0 0 5px;flex-shrink:0}
+.basebar .over{background:var(--coral);height:100%;flex-shrink:0}
+.basebar .pace{position:absolute;top:-3px;width:2px;height:14px;background:var(--ink-2);border-radius:1px;opacity:.85}
+.basebar .cap{font-size:.75rem;color:var(--ink-3);margin-top:7px;display:flex;justify-content:space-between;gap:8px}
+.basebar .pacenote.pace-under{color:var(--teal)}
+.basebar .pacenote.pace-over{color:var(--coral)}
 
-/* ---------- log list ---------- */
+/* ---------- ledger (tap a row to edit) ---------- */
+.lhead{display:flex;justify-content:space-between;padding:2px 2px 7px;font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
 .loglist{list-style:none}
-.loglist li{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:1px solid var(--border)}
-.loglist li:last-child{border-bottom:none}
-.log-time{font-size:.82rem;color:var(--ink-2);width:56px;flex-shrink:0}
-.log-main{flex:1;font-size:.9rem}
+.loglist li{display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px dotted rgba(255,236,220,.14);cursor:pointer}
+.loglist li:active{background:rgba(255,236,220,.03)}
+.log-time{font-size:.78rem;color:var(--ink-3);width:62px;flex-shrink:0;font-variant-numeric:tabular-nums}
+.log-main{flex:1;font-size:.88rem;color:var(--ink);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .log-main .why{color:var(--ink-3);font-size:.8rem}
-.log-cost{font-size:.82rem;color:var(--ink-2)}
-.log-x{color:var(--ink-3);font-size:1rem;padding:6px}
-.src-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
-.src-loose{background:var(--amber)}
-.src-pack{background:var(--blue)}
+.log-cost{font-size:.86rem;color:var(--coral);font-weight:600;font-variant-numeric:tabular-nums}
 .empty{color:var(--ink-3);font-size:.86rem;padding:6px 0}
 
 /* ---------- FAB log button ---------- */
@@ -111,9 +147,9 @@ main{display:block}
   position:fixed;right:max(16px,calc(50vw - var(--maxw)/2 + 16px));
   bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px);
   height:54px;padding:0 22px;border-radius:27px;
-  background:var(--amber);color:#181109;font-weight:650;font-size:.95rem;
+  background:linear-gradient(135deg,#ff9a62,#d65e2d);color:#241109;font-weight:700;font-size:.95rem;
   display:flex;align-items:center;gap:8px;
-  box-shadow:0 6px 22px rgba(242,163,60,.35);z-index:40;
+  box-shadow:0 8px 26px rgba(214,94,45,.4);z-index:40;
 }
 #fab:active{transform:scale(.97)}
 
@@ -169,6 +205,7 @@ nav.tabbar{
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{padding:7px 13px;border-radius:20px;border:1px solid var(--border-strong);background:var(--surface);font-size:.84rem;color:var(--ink-2)}
 .chip.sel{background:var(--amber-dim);border-color:var(--amber);color:var(--amber);font-weight:600}
+.chip.sug{border-style:dashed;border-color:rgba(249,184,58,.55);color:var(--ink-2)}
 .chip.time.sel{background:var(--teal-dim);border-color:var(--teal);color:var(--teal)}
 
 .txt{width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-s);padding:10px 12px;font-size:.9rem}
@@ -358,38 +395,40 @@ details.adv .body p{margin-bottom:8px}
   <main>
     <!-- ================= TODAY ================= -->
     <section class="view active" id="view-today">
+      <div id="danger-slot"></div>
       <div class="desk-grid">
       <div class="col">
         <div class="card" id="card-streak">
           <h3>Since last cigarette</h3>
-          <div class="streak-time mono" id="streak-clock">—</div>
-          <div class="streak-sub" id="streak-sub"></div>
+          <div class="hero-wrap">
+            <div class="hero" id="hero">
+              <div class="ring"></div>
+              <div class="heat"></div>
+              <div class="ember-core" id="ember-core"></div>
+              <div class="clock" id="streak-clock">—</div>
+            </div>
+            <div class="hero-milestone" id="hero-milestone"></div>
+            <div class="hero-record" id="hero-record"></div>
+          </div>
         </div>
         <div class="card">
           <h3>Today</h3>
-          <div class="today-row">
-            <div>
-              <div class="lbl">Cigarettes</div>
-              <div class="bignum num" id="today-count">0</div>
-            </div>
-            <div>
-              <div class="lbl">Spent</div>
-              <div class="money-num num" id="today-spend">₹0</div>
-            </div>
-            <div style="margin-left:auto;text-align:right">
-              <div class="lbl">Yesterday</div>
-              <div class="num" style="font-size:1.05rem;color:var(--ink-2)" id="yesterday-line">—</div>
-            </div>
+          <div class="damage">
+            <div><div class="k">Cigarettes</div><div class="n num" id="today-count">0</div></div>
+            <div><div class="k">Burnt</div><div class="n red num" id="today-spend">₹0</div></div>
+            <div class="side num" id="damage-side"></div>
           </div>
           <div class="basebar" id="basebar">
-            <div class="track"><div class="fill" id="base-fill"></div><div class="over" id="base-over"></div></div>
-            <div class="cap"><span id="base-label"></span><span id="base-count"></span></div>
+            <div class="track"><div class="fill" id="base-fill"></div><div class="over" id="base-over"></div></div><div class="pace" id="pace-mark" style="display:none"></div>
+            <div class="cap"><span id="base-label"></span><span class="pacenote" id="pace-note"></span><span id="base-count"></span></div>
           </div>
+          <div id="slip-slot"></div>
         </div>
       </div>
       <div class="col">
         <div class="card">
-          <h3>Logged today</h3>
+          <h3>Today's entries</h3>
+          <div class="lhead"><span>tap an entry to edit</span><span>Debit</span></div>
           <ul class="loglist" id="today-list"></ul>
           <div class="empty" id="today-empty">Nothing yet. When it happens, log it honestly — that's the whole deal.</div>
         </div>
@@ -432,8 +471,12 @@ details.adv .body p{margin-bottom:8px}
           <div class="chartbox" id="chart-weekday"></div>
         </div>
         <div class="card">
-          <h3>Why you smoked</h3>
+          <h3>Where it happens</h3>
           <div id="chart-reasons"></div>
+        </div>
+        <div class="card" id="card-moods" style="display:none">
+          <h3>How it felt</h3>
+          <div id="chart-moods"></div>
         </div>
       </div>
       </div>
@@ -554,7 +597,7 @@ details.adv .body p{margin-bottom:8px}
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet-log">
   <div class="grab"></div>
-  <h2>Log a cigarette</h2>
+  <h2 id="sheet-log-title">Log a cigarette</h2>
   <button class="quicklog" id="quicklog" style="display:none">
     <span class="zap">⚡</span>
     <span style="flex:1">Same as last<span class="sub" id="quicklog-sub"></span></span>
@@ -570,13 +613,20 @@ details.adv .body p{margin-bottom:8px}
     <div class="seg" id="src-seg"></div>
   </div>
   <div class="sec">
-    <div class="lbl">Why <span style="text-transform:none;letter-spacing:0">(optional — honesty makes trends useful)</span></div>
+    <div class="lbl">Context <span style="text-transform:none;letter-spacing:0">(optional — when/where it happened)</span></div>
     <div class="chips" id="reason-chips"></div>
   </div>
   <div class="sec">
-    <input class="txt" id="log-note" placeholder="Note (optional)" maxlength="120">
+    <div class="lbl">Feeling <span style="text-transform:none;letter-spacing:0">(optional)</span></div>
+    <div class="chips" id="mood-chips"></div>
   </div>
-  <button class="btn btn-log" id="btn-dolog">Log it</button>
+  <div class="sec">
+    <input class="txt" id="log-note" placeholder="Note (optional)" maxlength="200">
+  </div>
+  <div class="btnrow">
+    <button class="btn btn-ghost" id="btn-removelog" style="display:none;color:var(--coral);border-color:rgba(239,106,85,.4)">Remove</button>
+    <button class="btn btn-log" id="btn-dolog">Log it</button>
+  </div>
 </div>
 
 <!-- ============ SETTINGS SHEET (core) ============ -->
@@ -588,8 +638,9 @@ details.adv .body p{margin-bottom:8px}
     <div class="numrow"><label>Loose cigarette<small>per stick</small></label><input type="number" id="set-loose" min="1" step="0.5" inputmode="decimal"></div>
     <div class="numrow"><label>Pack price<small>full pack</small></label><input type="number" id="set-pack" min="1" step="1" inputmode="decimal"></div>
     <div class="numrow"><label>Pack size<small>sticks per pack</small></label><input type="number" id="set-packsize" min="1" step="1" inputmode="numeric"></div>
-    <div class="numrow"><label>Baseline<small>cigs/day before tracking</small></label><input type="number" id="set-baseline" min="1" step="1" inputmode="numeric"></div>
-    <div class="numrow"><label>Day starts at<small>late-night cigs count to the previous day</small></label><input type="number" id="set-daystart" min="0" max="6" step="1" inputmode="numeric"></div>
+    <div class="numrow"><label>Starting baseline<small>frozen — the yardstick history is measured against</small></label><input type="number" id="set-baseline" min="1" step="1" inputmode="numeric"></div>
+    <div class="numrow"><label>Current normal<small>auto-computed from your recent days</small></label><span class="num" id="set-normal" style="color:var(--ink-2);font-size:.95rem">—</span></div>
+    <div class="numrow"><label>Your day ends at<small>this hour — late-night smokes count toward the evening they belong to</small></label><input type="number" id="set-daystart" min="0" max="6" step="1" inputmode="numeric"></div>
   </div>
   <button class="btn btn-log" id="btn-savesettings" style="background:var(--teal);color:#07211d">Save numbers</button>
 
@@ -603,7 +654,7 @@ details.adv .body p{margin-bottom:8px}
   </div>
 
   <div class="sec">
-    <div class="lbl">Reasons on the log sheet</div>
+    <div class="lbl">Contexts on the log sheet</div>
     <div class="chips" id="settings-reasons"></div>
     <div id="settings-reasons-hidden"></div>
     <div class="btnrow" style="margin-top:10px">
@@ -684,14 +735,32 @@ details.adv .body p{margin-bottom:8px}
 const IS_DEMO = new URLSearchParams(location.search).has('demo');
 const LS_KEY = IS_DEMO ? 'shwaas.demo' : 'shwaas.v1';
 
+/* Taxonomy v2 (2026-08-04): CONTEXTS (when/where) + optional MOODS (how it felt).
+   Old logged reason ids keep rendering via LEGACY_LABELS — schema stays additive. */
 const DEFAULT_REASONS = [
-  {id:'stress',   label:'Stress / mood'},
-  {id:'social',   label:'Social / event'},
-  {id:'boredom',  label:'Boredom'},
-  {id:'intimacy', label:'Intimacy'},
-  {id:'trading',  label:'Trading'},
-  {id:'chai',     label:'Chai / coffee'},
+  {id:'morning',   label:'Morning ritual'},
+  {id:'postlunch', label:'Post-lunch'},
+  {id:'postdinner',label:'Post-dinner'},
+  {id:'chai',      label:'Chai / coffee'},
+  {id:'trading',   label:'Trading'},
+  {id:'social',    label:'Social'},
+  {id:'intimacy',  label:'Intimacy'},
+  {id:'boredom',   label:'Boredom'},
 ];
+const MOODS = [
+  {id:'stressed',  label:'Stressed'},
+  {id:'anxious',   label:'Anxious'},
+  {id:'low',       label:'Low'},
+  {id:'restless',  label:'Restless'},
+  {id:'celebrate', label:'Celebratory'},
+];
+const LEGACY_LABELS = {stress:'Stress / mood', social:'Social / event'};
+function labelForReason(id){
+  if(!id) return '';
+  const r = S().reasons.find(r=>r.id===id);
+  return r ? r.label : (LEGACY_LABELS[id] || id);
+}
+const labelForMood = id => (MOODS.find(m=>m.id===id)||{}).label || id;
 
 function freshStore(){
   const t = Date.now();
@@ -711,6 +780,7 @@ function freshStore(){
 }
 
 let DB = load();
+// (migrateTaxonomyV2 runs right after function definitions — see below)
 function load(){
   try{
     const raw = localStorage.getItem(LS_KEY);
@@ -724,10 +794,24 @@ function load(){
     return d;
   }catch(e){ console.error('load failed', e); return freshStore(); }
 }
+/* one-time reasons upgrade to taxonomy v2 — idempotent, syncs via settings LWW */
+function migrateTaxonomyV2(){
+  const st = DB.settings;
+  if(st.taxonomyV2) return;
+  const old = st.reasons || [];
+  const hiddenOld = new Set(old.filter(r=>r.hidden).map(r=>r.id));
+  const next = DEFAULT_REASONS.map(r=>({...r, ...(hiddenOld.has(r.id)?{hidden:true}:{})}));
+  for(const r of old) if(String(r.id).startsWith('c-')) next.push(r);   // keep his customs
+  st.reasons = next;
+  st.taxonomyV2 = 1;
+  st.updatedAt = Date.now();
+  localStorage.setItem(LS_KEY, JSON.stringify(DB));
+}
 function save(){
   localStorage.setItem(LS_KEY, JSON.stringify(DB));
   if(window.Sync) Sync.onLocalChange();   // hook for the Firebase layer
 }
+migrateTaxonomyV2();
 function touchS(){ DB.settings.updatedAt = Date.now(); save(); } // ONLY on real settings changes — keeps last-write-wins honest
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-'+Date.now()+'-'+Math.random().toString(36).slice(2));
 
@@ -783,12 +867,20 @@ function cravingStats(days=7){
 }
 
 /* ---------- mutations ---------- */
-function addSmoke({ts, source, reason, note}){
+function addSmoke({ts, source, reason, mood, note}){
   const t = Date.now();
-  const rec = {id:uuid(), ts, source, reason:reason||null, note:(note||'').trim()||null,
+  const rec = {id:uuid(), ts, source, reason:reason||null, mood:mood||null, note:(note||'').trim()||null,
                cost:+perStick(source).toFixed(2), createdAt:t, updatedAt:t};
   DB.smokes.push(rec); save(); renderAll();
   return rec;
+}
+function updateSmoke(id, {ts, source, reason, mood, note}){
+  const s = DB.smokes.find(x=>x.id===id);
+  if(!s) return;
+  if(source!==s.source) s.cost = +perStick(source).toFixed(2); // price re-snapshotted only when source changes
+  s.ts=ts; s.source=source; s.reason=reason||null; s.mood=mood||null; s.note=(note||'').trim()||null;
+  s.updatedAt=Date.now(); save(); renderAll();
+  return s;
 }
 function removeSmoke(id){
   const s = DB.smokes.find(x=>x.id===id);
@@ -811,8 +903,9 @@ function mulberry32(a){return function(){let t=a+=0x6D2B79F5;t=Math.imul(t^t>>>1
 function seedDemo(){
   if(DB.smokes.length) return; // already seeded
   const rnd = mulberry32(20260803);
-  const reasons = ['stress','chai','boredom','social','trading','intimacy',null];
-  const rWeights = [.28,.20,.15,.12,.10,.03,.12];
+  const reasons = ['morning','chai','boredom','social','trading','postlunch','postdinner',null];
+  const rWeights = [.12,.18,.13,.12,.10,.12,.13,.10];
+  const moods = ['stressed','anxious','low','restless','celebrate'];
   const pickReason = ()=>{ let x=rnd(), acc=0; for(let i=0;i<rWeights.length;i++){acc+=rWeights[i]; if(x<acc) return reasons[i];} return null; };
   const t0 = Date.now();
   for(let back=21; back>=0; back--){
@@ -833,7 +926,8 @@ function seedDemo(){
       if(!weekend && (wd===2||wd===4) && (Math.abs(h-9.5)<.6||Math.abs(h-15)<.6) && rnd()>.35) reason='trading';
       if(weekend && rnd()>.5) reason='social';
       const t = Date.now();
-      DB.smokes.push({id:uuid(), ts:dt.getTime(), source, reason, note:null,
+      const mood = rnd()<.35 ? moods[Math.floor(rnd()*moods.length)] : null;
+      DB.smokes.push({id:uuid(), ts:dt.getTime(), source, reason, mood, note:null,
         cost:+((source==='pack'?390/20:22)).toFixed(2), createdAt:t, updatedAt:t});
     }
   }
@@ -846,6 +940,69 @@ function seedDemo(){
     }
   }
   save();
+}
+
+/* ============================================================
+   INTELLIGENCE — transparent formulas, no black boxes
+   ============================================================ */
+const H24 = 24*3600e3;
+function currentNormal(){
+  // EWMA over complete days since tracking began (max 21), half-life ≈ 7 days.
+  const span = Math.min(21, daysSinceFirstLog()-1);
+  if(trackedDays() < 5 || span < 5) return null;
+  const days = dailySeries(span, 1).map(d=>d.count);
+  const a = 0.0943; let ew = days[0];
+  for(let i=1;i<days.length;i++) ew = a*days[i] + (1-a)*ew;
+  return ew;
+}
+function barTarget(){
+  const cap = S().cap ? S().cap.value : null;
+  if(cap) return {value:cap, kind:'cap'};
+  const cn = currentNormal();
+  if(cn) return {value:Math.max(1,Math.round(cn)), kind:'normal'};
+  return {value:S().baselinePerDay, kind:'baseline'};
+}
+function cumHourShare(){
+  // cumulative share of a day's cigs by hour-of-day (relative to dayStart), last 21 complete days
+  const cutKey = keyOffset(todayKey(), -22), tk = todayKey();
+  const perHour = new Array(24).fill(0); let total = 0;
+  for(const s of activeSmokes()){
+    const k = dayKey(s.ts);
+    if(k <= cutKey || k === tk) continue;
+    const hr = (new Date(s.ts).getHours() - S().dayStartHour + 24) % 24;
+    perHour[hr]++; total++;
+  }
+  if(total < 30 || trackedDays() < 7) return null;
+  const cum = [0];
+  for(let i=0;i<24;i++) cum.push(cum[i] + perHour[i]/total);
+  return cum;
+}
+function expectedByNow(){
+  const cum = cumHourShare(), cn = currentNormal();
+  if(!cum || !cn) return null;
+  const now = new Date();
+  const hr = (now.getHours() - S().dayStartHour + 24) % 24;
+  const frac = cum[hr] + (cum[hr+1]-cum[hr]) * now.getMinutes()/60;
+  return cn * frac;
+}
+function nextMilestone(since){
+  for(const m of HEALTH_MILESTONES) if(since < m.ms) return {m, pct:since/m.ms*100, remain:m.ms-since};
+  return null;
+}
+function slipActive(todayCount){
+  return !!(S().cap && todayCount >= S().cap.value + 3);
+}
+function dangerWindow(){
+  const hh = hourHist(14), total = hh.reduce((a,b)=>a+b,0);
+  if(total < 20) return null;
+  let bi=0, bv=-1;
+  for(let i=0;i<23;i++){ const v=hh[i]+hh[i+1]; if(v>bv){bv=v;bi=i;} }
+  const share = bv/total;
+  if(share < 0.18) return null;
+  const now = new Date(), nowMin = now.getHours()*60 + now.getMinutes();
+  const start = bi*60 - 15, end = (bi+2)*60;
+  if(nowMin < start || nowMin > end) return null;
+  return {from:bi, to:bi+2, share:Math.round(share*100)};
 }
 
 /* ============================================================
@@ -877,7 +1034,7 @@ sosNavBtn.addEventListener('click',()=>openSOS()); desknav.appendChild(sosNavBtn
 const scrim = document.getElementById('scrim');
 const sheetLog = document.getElementById('sheet-log');
 const sheetSettings = document.getElementById('sheet-settings');
-let logState = {offsetMin:0, custom:null, source:'loose', reason:null};
+let logState = {mode:'add', editId:null, offsetMin:0, custom:null, source:'loose', reason:null, mood:null};
 
 function openSheet(el){ scrim.classList.add('open'); el.classList.add('open'); }
 function closeSheets(){ scrim.classList.remove('open'); document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open')); }
@@ -888,6 +1045,17 @@ function suggestSource(){
   if(todays.length) return todays[todays.length-1].source;
   const d = new Date(), wd=d.getDay(), h=d.getHours();
   return (wd>=1 && wd<=5 && h>=9 && h<18) ? 'loose' : 'pack';
+}
+function suggestContexts(){
+  // ordered suggestions by clock — highlighted first in the chips, never auto-selected
+  const d=new Date(), h=d.getHours()+d.getMinutes()/60, wd=d.getDay();
+  const out=[];
+  if(h>=S().dayStartHour && h<10.5) out.push('morning');
+  if(h>=12 && h<15.5) out.push('postlunch');
+  if(h>=19.5 && h<23.5) out.push('postdinner');
+  if(wd>=1 && wd<=5 && h>=9.25 && h<=15.5) out.push('trading');
+  if((h>=10.5&&h<12)||(h>=15.5&&h<19.5)) out.push('chai');
+  return out;
 }
 
 const TIME_OPTS = [{m:0,l:'Now'},{m:15,l:'-15m'},{m:30,l:'-30m'},{m:60,l:'-1h'},{m:-1,l:'Custom'}];
@@ -922,36 +1090,75 @@ function renderLogSheet(){
     b.addEventListener('click',()=>{ logState.source=id; renderLogSheet(); });
     seg.appendChild(b);
   });
-  // reason chips
+  // context chips — suggestions float first with a hint ring, never auto-selected
   const rc = document.getElementById('reason-chips');
   rc.innerHTML='';
-  S().reasons.filter(r=>!r.hidden).forEach(r=>{
+  const sugg = logState.mode==='add' ? suggestContexts() : [];
+  const ordered = [...S().reasons.filter(r=>!r.hidden)]
+    .sort((a,b)=>{ const ai=sugg.indexOf(a.id), bi=sugg.indexOf(b.id);
+      return (ai<0?99:ai)-(bi<0?99:bi); });
+  ordered.forEach(r=>{
     const c=document.createElement('button');
-    c.className='chip'+(logState.reason===r.id?' sel':'');
-    c.textContent=r.label;
+    const isSug = sugg.includes(r.id) && logState.reason!==r.id;
+    c.className='chip'+(logState.reason===r.id?' sel':'')+(isSug?' sug':'');
+    c.textContent=r.label + (isSug?' ·now?':'');
     c.addEventListener('click',()=>{ logState.reason = logState.reason===r.id?null:r.id; renderLogSheet(); });
     rc.appendChild(c);
   });
-  // quick log
+  // mood chips
+  const mc = document.getElementById('mood-chips');
+  mc.innerHTML='';
+  MOODS.forEach(m=>{
+    const c=document.createElement('button');
+    c.className='chip'+(logState.mood===m.id?' sel':'');
+    c.textContent=m.label;
+    c.addEventListener('click',()=>{ logState.mood = logState.mood===m.id?null:m.id; renderLogSheet(); });
+    mc.appendChild(c);
+  });
+  // quick log (add mode only)
   const last = lastSmoke();
   const q = document.getElementById('quicklog');
-  if(last){
+  if(last && logState.mode==='add'){
     q.style.display='flex';
-    const rl = last.reason ? (S().reasons.find(r=>r.id===last.reason)||{}).label||last.reason : 'no reason';
+    const rl = last.reason ? labelForReason(last.reason) : 'no context';
     document.getElementById('quicklog-sub').textContent = (last.source==='loose'?'Loose':'Pack')+' · '+rl+' · now';
   } else q.style.display='none';
 }
+function setCustomTime(ts){
+  const d=new Date(ts); d.setSeconds(0,0);
+  const pad=n=>String(n).padStart(2,'0');
+  const el=document.getElementById('time-custom');
+  el.value = d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+  el.style.display='block';
+}
 function openLogSheet(){
-  logState = {offsetMin:0, custom:null, source:suggestSource(), reason:null};
+  logState = {mode:'add', editId:null, offsetMin:0, custom:null, source:suggestSource(), reason:null, mood:null};
+  document.getElementById('sheet-log-title').textContent='Log a cigarette';
+  document.getElementById('btn-dolog').textContent='Log it';
+  document.getElementById('btn-removelog').style.display='none';
+  document.getElementById('time-chips').style.display='flex';
   document.getElementById('log-note').value='';
   document.getElementById('time-custom').style.display='none';
+  renderLogSheet();
+  openSheet(sheetLog);
+}
+function openEditSheet(id){
+  const s = DB.smokes.find(x=>x.id===id);
+  if(!s) return;
+  logState = {mode:'edit', editId:id, offsetMin:-1, custom:s.ts, source:s.source, reason:s.reason, mood:s.mood||null};
+  document.getElementById('sheet-log-title').textContent='Edit entry';
+  document.getElementById('btn-dolog').textContent='Save changes';
+  document.getElementById('btn-removelog').style.display='block';
+  document.getElementById('time-chips').style.display='none';
+  document.getElementById('log-note').value = s.note||'';
+  setCustomTime(s.ts);
   renderLogSheet();
   openSheet(sheetLog);
 }
 document.getElementById('fab').addEventListener('click', openLogSheet);
 document.getElementById('quicklog').addEventListener('click', ()=>{
   const last = lastSmoke();
-  const rec = addSmoke({ts:Date.now(), source:last.source, reason:last.reason, note:null});
+  const rec = addSmoke({ts:Date.now(), source:last.source, reason:last.reason, mood:last.mood||null, note:null});
   closeSheets(); toastUndo(rec);
 });
 document.getElementById('btn-dolog').addEventListener('click', ()=>{
@@ -960,8 +1167,22 @@ document.getElementById('btn-dolog').addEventListener('click', ()=>{
     const v = document.getElementById('time-custom').value;
     if(v) ts = new Date(v).getTime();
   }
-  const rec = addSmoke({ts, source:logState.source, reason:logState.reason, note:document.getElementById('log-note').value});
-  closeSheets(); toastUndo(rec);
+  const fields = {ts, source:logState.source, reason:logState.reason, mood:logState.mood, note:document.getElementById('log-note').value};
+  if(logState.mode==='edit'){
+    updateSmoke(logState.editId, fields);
+    closeSheets(); toast('Entry updated');
+  } else {
+    const rec = addSmoke(fields);
+    closeSheets(); toastUndo(rec);
+  }
+});
+document.getElementById('btn-removelog').addEventListener('click', ()=>{
+  if(logState.mode!=='edit') return;
+  if(!confirm('Remove this entry from the ledger?')) return;
+  const id = logState.editId;
+  removeSmoke(id);
+  closeSheets();
+  toast('Entry removed','Undo',()=>restoreSmoke(id));
 });
 
 /* ---------- toast ---------- */
@@ -985,6 +1206,8 @@ function toastUndo(rec){ toast('Logged · '+fmtINR(rec.cost), 'Undo', ()=>remove
    UI — settings (core subset)
    ============================================================ */
 document.getElementById('btn-settings').addEventListener('click', ()=>{
+  const cn = currentNormal();
+  document.getElementById('set-normal').textContent = cn ? cn.toFixed(1)+'/day' : 'needs ~5 days of logs';
   document.getElementById('set-loose').value = S().loosePrice;
   document.getElementById('set-pack').value = S().packPrice;
   document.getElementById('set-packsize').value = S().packSize;
@@ -1277,8 +1500,15 @@ function reasonBreakdown(days){
     const e=m.get(k)||{count:0,spend:0}; e.count++; e.spend+=s.cost; m.set(k,e);
   }
   return [...m.entries()].map(([id,v])=>({
-    id, label: id==='__none' ? 'Unspecified' : ((S().reasons.find(r=>r.id===id)||{}).label||id), ...v
+    id, label: id==='__none' ? 'Unspecified' : labelForReason(id), ...v
   })).sort((a,b)=>b.count-a.count);
+}
+function moodBreakdown(days){
+  const cut=Date.now()-days*86400e3, m=new Map();
+  for(const s of activeSmokes()) if(s.ts>=cut && s.mood){
+    const e=m.get(s.mood)||{count:0}; e.count++; m.set(s.mood,e);
+  }
+  return [...m.entries()].map(([id,v])=>({id, label:labelForMood(id), ...v})).sort((a,b)=>b.count-a.count);
 }
 function rolling7(n){
   const raw=dailySeries(n+6).map(d=>d.count);
@@ -1534,7 +1764,7 @@ function renderTrends(){
   barChart(document.getElementById('chart-daily'),{
     values:days.map(d=>isCount?d.count:d.spend),
     labels:days.map(d=>dayLabel(d.key,trendsRange===7)),
-    color:isCount?'#f2a33c':'#f0524d',
+    color:isCount?'#f9b83a':'#ef6a55',
     refValue:isCount?(S().cap?S().cap.value:S().baselinePerDay):null,
     refLabel:isCount?(S().cap?'cap '+S().cap.value:'baseline '+S().baselinePerDay):null,
     tipFmt:i=>`${dayLabel(days[i].key,false)} · <b>${days[i].count}</b> cigs · <b>${fmtINR(days[i].spend)}</b>`,
@@ -1545,7 +1775,7 @@ function renderTrends(){
   if(trackedDays()>=7){
     lineChart(document.getElementById('chart-rolling'),{
       values:roll, labels:rollDays.map(d=>dayLabel(d.key,false)),
-      color:'#f2a33c', refValue:S().baselinePerDay, refLabel:'baseline '+S().baselinePerDay,
+      color:'#f9b83a', refValue:S().baselinePerDay, refLabel:'baseline '+S().baselinePerDay,
       tipFmt:i=>`${dayLabel(rollDays[i].key,false)} · 7-day avg <b>${roll[i].toFixed(1)}</b>`,
       height:140,
     });
@@ -1557,20 +1787,26 @@ function renderTrends(){
   const hh=hourHist(trendsRange);
   barChart(document.getElementById('chart-hours'),{
     values:hh, labels:hh.map((_,i)=>i===0?'12a':i===6?'6a':i===12?'12p':i===18?'6p':null),
-    color:'#f2a33c', height:110, tickEvery:1,
+    color:'#f9b83a', height:110, tickEvery:1,
     tipFmt:i=>`${fmtMin(i*60)}–${fmtMin(((i+1)%24)*60)} · <b>${hh[i]}</b>`,
   });
   const wd=weekdayAvg(28);
   barChart(document.getElementById('chart-weekday'),{
     values:wd, labels:['M','T','W','T','F','S','S'],
-    color:'#f2a33c', height:110,
+    color:'#f9b83a', height:110,
     tipFmt:i=>`${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]} · avg <b>${wd[i].toFixed(1)}</b>/day`,
   });
   const rb=reasonBreakdown(trendsRange);
   const rmax=rb.length?rb[0].count:1;
   document.getElementById('chart-reasons').innerHTML = rb.length
     ? rb.map(r=>`<div class="hbar-row"><span class="name">${r.label}</span><span class="trackh"><span class="fillh" style="width:${Math.max(3,r.count/rmax*100)}%"></span></span><span class="valh num">${r.count} · ${fmtINR(r.spend)}</span></div>`).join('')
-    : '<div class="empty">Tag reasons while logging and this fills up.</div>';
+    : '<div class="empty">Tag contexts while logging and this fills up.</div>';
+  const mb=moodBreakdown(trendsRange);
+  document.getElementById('card-moods').style.display = mb.length?'block':'none';
+  if(mb.length){
+    const mmax=mb[0].count;
+    document.getElementById('chart-moods').innerHTML = mb.map(r=>`<div class="hbar-row"><span class="name">${r.label}</span><span class="trackh"><span class="fillh" style="width:${Math.max(3,r.count/mmax*100)}%"></span></span><span class="valh num">${r.count}</span></div>`).join('');
+  }
   const ins=buildInsights();
   document.getElementById('insights').innerHTML = ins.length
     ? ins.map(i=>`<div class="insight"><span class="dot" style="background:${i.c}"></span><span>${i.h}</span></div>`).join('')
@@ -1682,19 +1918,44 @@ function renderHeader(){
 }
 function renderStreak(){
   const last = lastSmoke();
-  const el = document.getElementById('streak-clock');
-  const sub = document.getElementById('streak-sub');
+  const hero = document.getElementById('hero');
+  const clock = document.getElementById('streak-clock');
+  const mile = document.getElementById('hero-milestone');
+  const rec = document.getElementById('hero-record');
+  const core = document.getElementById('ember-core');
   if(!last){
-    el.textContent = '—';
-    sub.textContent = 'No cigarettes logged yet. The clock starts after the first honest log.';
+    clock.textContent = '—';
+    hero.style.setProperty('--heat', 0);
+    hero.style.setProperty('--ringpct', 0);
+    core.classList.add('ash');
+    mile.textContent = 'No cigarettes logged yet. The clock — and the healing — start after the first honest log.';
+    rec.textContent = '';
     return;
   }
-  el.textContent = fmtDur(Date.now()-last.ts);
+  const since = Date.now()-last.ts;
+  clock.textContent = fmtDur(since);
+  // ember cools over 24h → ash
+  const heat = Math.max(0, 1 - since/H24) * 0.4;
+  hero.style.setProperty('--heat', heat.toFixed(3));
+  core.classList.toggle('ash', since >= H24);
+  // ring fills toward next health milestone
+  const nm = nextMilestone(since);
+  if(nm){
+    hero.style.setProperty('--ringpct', Math.min(nm.pct,100).toFixed(1));
+    mile.innerHTML = (since>=H24?'ember is ash':'ember cooling · ash at 24h')+
+      ' · <b>'+Math.floor(nm.pct)+'%</b> to <b>'+nm.m.name.toLowerCase()+'</b> ('+fmtDur(nm.remain)+' to go)';
+  } else {
+    hero.style.setProperty('--ringpct', 100);
+    mile.innerHTML = 'every milestone on the board is <b>done</b>';
+  }
   const lg = longestGap();
   const cs = cravingStats(7);
-  let s = 'Longest gap: <b>'+fmtDur(lg)+'</b>';
-  if(cs.total>0) s += ' · Cravings beaten this week: <b>'+cs.beaten+'/'+cs.total+'</b>';
-  sub.innerHTML = s;
+  const isRecord = since >= lg - 500;
+  let html = isRecord
+    ? '<span class="newrec">NEW RECORD RUNNING · '+fmtDur(since)+'</span>'
+    : 'record: <b>'+fmtDur(lg)+'</b>';
+  if(cs.total>0) html += ' · beaten this week: <b>'+cs.beaten+'/'+cs.total+'</b>';
+  rec.innerHTML = html;
 }
 function renderToday(){
   const tk = todayKey();
@@ -1702,35 +1963,64 @@ function renderToday(){
   const y = dayStats(keyOffset(tk,-1));
   document.getElementById('today-count').textContent = count;
   document.getElementById('today-spend').textContent = fmtINR(spend);
-  document.getElementById('yesterday-line').textContent = y.count ? (y.count+' · '+fmtINR(y.spend)) : '0';
-  // baseline / cap bar
-  const cap = S().cap ? S().cap.value : null;
-  const target = cap ?? S().baselinePerDay;
-  const fill = Math.min(count, target)/target*100;
-  const over = Math.max(0, count-target)/target*100;
-  document.getElementById('base-fill').style.width = fill+'%';
-  document.getElementById('base-over').style.width = Math.min(over, 100-fill)+'%';
-  document.getElementById('base-label').textContent = cap ? 'vs your cap ('+cap+'/day)' : 'vs your baseline ('+S().baselinePerDay+'/day)';
-  const bc = document.getElementById('base-count');
-  bc.textContent = count+' / '+target;
-  bc.style.color = count>target ? 'var(--coral)' : 'var(--ink-3)';
-  // list
+  // damage side: target reference + yesterday
+  const t = barTarget();
+  const kindLabel = {cap:'cap '+t.value+'/day', normal:'your normal ~'+t.value+'/day', baseline:'baseline '+t.value+'/day'}[t.kind];
+  document.getElementById('damage-side').innerHTML = 'vs '+kindLabel+'<br>yesterday '+(y.count?y.count+' · '+fmtINR(y.spend):'0');
+  // quota bar ± slip state
+  const bar = document.getElementById('basebar');
+  const slipSlot = document.getElementById('slip-slot');
+  if(slipActive(count)){
+    bar.style.display='none';
+    slipSlot.innerHTML = '<div class="slip-card">Heavy day — the quota has done its job. The only number that matters tonight is <b>the gap you start now</b>. The ember is waiting to cool.</div>';
+  } else {
+    bar.style.display='block';
+    slipSlot.innerHTML='';
+    const fill = Math.min(count, t.value)/t.value*100;
+    const over = Math.max(0, count-t.value)/t.value*100;
+    document.getElementById('base-fill').style.width = fill+'%';
+    document.getElementById('base-over').style.width = Math.min(over, 100-fill)+'%';
+    document.getElementById('base-label').textContent = {cap:'vs your cap', normal:'vs your current normal', baseline:'vs your starting baseline'}[t.kind]+' ('+t.value+'/day)';
+    const bc = document.getElementById('base-count');
+    bc.textContent = count+' / '+t.value;
+    bc.style.color = count>t.value ? 'var(--coral)' : 'var(--ink-3)';
+    // pace marker — where you'd usually be by now
+    const exp = expectedByNow();
+    const mark = document.getElementById('pace-mark');
+    const note = document.getElementById('pace-note');
+    if(exp!=null){
+      mark.style.display='block';
+      mark.style.left = 'calc('+Math.min(exp/t.value*100,99)+'% - 1px)';
+      const diff = count - exp;
+      if(Math.abs(diff) < 0.8){ note.textContent='on your usual pace'; note.className='pacenote'; }
+      else if(diff < 0){ note.textContent=Math.round(-diff)+' below your usual pace'; note.className='pacenote pace-under'; }
+      else { note.textContent=Math.round(diff)+' ahead of usual pace'; note.className='pacenote pace-over'; }
+    } else { mark.style.display='none'; note.textContent=''; }
+  }
+  // danger window strip
+  const dslot = document.getElementById('danger-slot');
+  const dw = dangerWindow();
+  const dismissKey = 'shwaas.danger.'+tk;
+  if(dw && !sessionStorage.getItem(dismissKey)){
+    dslot.innerHTML = '<div class="danger-strip"><span class="txt">Your <b>'+fmtMin(dw.from*60)+'–'+fmtMin((dw.to%24)*60)+'</b> window is open — <b>'+dw.share+'%</b> of your cigarettes live here.</span>'+
+      '<button class="sosgo" id="danger-sos">SOS</button><button id="danger-x" aria-label="Dismiss">✕</button></div>';
+    document.getElementById('danger-sos').addEventListener('click', openSOS);
+    document.getElementById('danger-x').addEventListener('click', ()=>{ sessionStorage.setItem(dismissKey,'1'); renderToday(); });
+  } else dslot.innerHTML='';
+  // ledger
   const list = document.getElementById('today-list');
   const todays = activeSmokes().filter(s=>dayKey(s.ts)===tk).reverse();
   document.getElementById('today-empty').style.display = todays.length?'none':'block';
   list.innerHTML='';
   todays.forEach(s=>{
     const li=document.createElement('li');
-    const rl = s.reason ? (S().reasons.find(r=>r.id===s.reason)||{}).label||s.reason : '';
-    li.innerHTML = '<span class="src-dot src-'+s.source+'"></span>'+
-      '<span class="log-time num">'+fmtClock(s.ts)+'</span>'+
-      '<span class="log-main">'+(s.source==='loose'?'Loose':'Pack')+(rl?' <span class="why">· '+rl+'</span>':'')+
-      (s.note?' <span class="why">· '+escapeHtml(s.note)+'</span>':'')+'</span>'+
+    const bits = [s.source==='loose'?'Loose':'Pack'];
+    if(s.reason) bits.push(labelForReason(s.reason));
+    if(s.mood) bits.push(labelForMood(s.mood));
+    li.innerHTML = '<span class="log-time num">'+fmtClock(s.ts)+'</span>'+
+      '<span class="log-main">'+bits.join(' · ')+(s.note?' <span class="why">· '+escapeHtml(s.note)+'</span>':'')+'</span>'+
       '<span class="log-cost num">'+fmtINR(s.cost)+'</span>';
-    const x=document.createElement('button');
-    x.className='log-x'; x.textContent='✕'; x.setAttribute('aria-label','Remove');
-    x.addEventListener('click',()=>{ removeSmoke(s.id); toast('Removed','Undo',()=>restoreSmoke(s.id)); });
-    li.appendChild(x);
+    li.addEventListener('click',()=>openEditSheet(s.id));
     list.appendChild(li);
   });
 }
@@ -1789,7 +2079,7 @@ window.Sync = (function(){
     if(so) so.addEventListener('click',async()=>{ await F.signOut(auth); toast('Signed out — data stays on this device'); });
   }
   async function boot(){
-    if(!FIREBASE_CONFIG) return;
+    if(!FIREBASE_CONFIG || IS_DEMO) return; // demo sandbox NEVER touches the cloud
     try{
       const V='12.1.0';
       const [appM,authM,fsM]=await Promise.all([

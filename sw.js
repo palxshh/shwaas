@@ -1,5 +1,5 @@
 /* Shwaas service worker — offline-first, stale-while-revalidate */
-const CACHE = 'shwaas-v2';
+const CACHE = 'shwaas-v3'; // Sangam
 const CORE = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
