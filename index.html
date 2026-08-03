@@ -1,0 +1,1881 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="description" content="Shwaas — a quiet, honest breath tracker.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Shwaas</title>
+<style>
+/* ============================================================
+   SHWAAS — design tokens (dark-only v1, validated on dark surface)
+   ============================================================ */
+:root{
+  --bg:#0b0f14;
+  --surface:#141a22;
+  --surface-2:#1c242e;
+  --surface-3:#252f3b;
+  --border:rgba(255,255,255,.07);
+  --border-strong:rgba(255,255,255,.14);
+  --ink:#e9eef5;
+  --ink-2:#9aa7b8;
+  --ink-3:#5f6b7c;
+  --teal:#2dd4bf;        /* breath / streak / wins */
+  --teal-dim:rgba(45,212,191,.14);
+  --amber:#f2a33c;       /* cigarettes / counts */
+  --amber-dim:rgba(242,163,60,.14);
+  --coral:#f0524d;       /* money burnt / danger — validated vs amber (ΔE 18.1 normal, 12.6 CVD) */
+  --coral-dim:rgba(240,82,77,.13);
+  --blue:#6aa9ff;        /* neutral info accents */
+  --sos:#ff5a4e;
+  --radius:16px;
+  --radius-s:11px;
+  --tabbar-h:64px;
+  --maxw:560px;
+  font-size:16px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif;
+  min-height:100dvh;line-height:1.45;
+  -webkit-font-smoothing:antialiased;
+  overscroll-behavior-y:none;
+}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--ink)}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-variant-numeric:tabular-nums;letter-spacing:.01em}
+
+/* ---------- layout shell ---------- */
+#app{max-width:var(--maxw);margin:0 auto;padding:0 16px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 24px)}
+header.app{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:calc(10px + env(safe-area-inset-top)) 2px 10px;
+  position:sticky;top:0;background:linear-gradient(var(--bg) 82%,transparent);z-index:30;
+}
+.brand{display:flex;align-items:baseline;gap:9px}
+.brand .dev{font-size:1.35rem;font-weight:700;color:var(--teal);line-height:1}
+.brand .latin{font-size:.8rem;color:var(--ink-3);letter-spacing:.14em;text-transform:uppercase}
+.hdr-right{display:flex;align-items:center;gap:8px}
+.hdr-date{font-size:.8rem;color:var(--ink-3)}
+.iconbtn{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:var(--ink-2);background:var(--surface);border:1px solid var(--border)}
+.iconbtn:active{background:var(--surface-2)}
+main{display:block}
+.view{display:none;animation:fadein .18s ease}
+.view.active{display:block}
+@keyframes fadein{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+/* ---------- cards ---------- */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.card h3{font-size:.72rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-bottom:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* ---------- streak hero ---------- */
+.streak-time{font-size:2.6rem;font-weight:700;letter-spacing:-.01em;line-height:1.1;color:var(--teal)}
+.streak-sub{font-size:.82rem;color:var(--ink-2);margin-top:6px}
+.streak-sub b{color:var(--ink);font-weight:600}
+
+/* ---------- today numbers ---------- */
+.today-row{display:flex;align-items:flex-end;gap:22px}
+.bignum{font-size:2.6rem;font-weight:700;line-height:1;color:var(--amber)}
+.bignum small{font-size:.95rem;font-weight:500;color:var(--ink-2);margin-left:4px}
+.money-num{font-size:1.6rem;font-weight:650;color:var(--coral);line-height:1.15}
+.lbl{font-size:.72rem;color:var(--ink-3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.basebar{margin-top:14px}
+.basebar .track{height:8px;border-radius:5px;background:var(--surface-2);overflow:hidden;display:flex}
+.basebar .fill{background:var(--amber);height:100%;border-radius:5px 0 0 5px}
+.basebar .over{background:var(--coral);height:100%}
+.basebar .cap{font-size:.75rem;color:var(--ink-3);margin-top:6px;display:flex;justify-content:space-between}
+
+/* ---------- log list ---------- */
+.loglist{list-style:none}
+.loglist li{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:1px solid var(--border)}
+.loglist li:last-child{border-bottom:none}
+.log-time{font-size:.82rem;color:var(--ink-2);width:56px;flex-shrink:0}
+.log-main{flex:1;font-size:.9rem}
+.log-main .why{color:var(--ink-3);font-size:.8rem}
+.log-cost{font-size:.82rem;color:var(--ink-2)}
+.log-x{color:var(--ink-3);font-size:1rem;padding:6px}
+.src-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.src-loose{background:var(--amber)}
+.src-pack{background:var(--blue)}
+.empty{color:var(--ink-3);font-size:.86rem;padding:6px 0}
+
+/* ---------- FAB log button ---------- */
+#fab{
+  position:fixed;right:max(16px,calc(50vw - var(--maxw)/2 + 16px));
+  bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px);
+  height:54px;padding:0 22px;border-radius:27px;
+  background:var(--amber);color:#181109;font-weight:650;font-size:.95rem;
+  display:flex;align-items:center;gap:8px;
+  box-shadow:0 6px 22px rgba(242,163,60,.35);z-index:40;
+}
+#fab:active{transform:scale(.97)}
+
+/* ---------- tab bar ---------- */
+nav.tabbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:50;
+  background:rgba(15,20,26,.92);backdrop-filter:blur(14px);
+  border-top:1px solid var(--border);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.tabbar .row{max-width:var(--maxw);margin:0 auto;display:flex;height:var(--tabbar-h);align-items:stretch}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--ink-3);font-size:.62rem;letter-spacing:.04em}
+.tab svg{width:21px;height:21px}
+.tab.active{color:var(--teal)}
+.tab-sos{flex:1.1;position:relative}
+.tab-sos .puck{
+  width:52px;height:52px;border-radius:50%;margin-top:-18px;
+  background:radial-gradient(circle at 32% 28%,#ff7a67,var(--sos));
+  display:grid;place-items:center;color:#fff;font-weight:800;font-size:.72rem;letter-spacing:.06em;
+  box-shadow:0 4px 18px rgba(255,90,78,.45);border:2px solid rgba(255,255,255,.12);
+}
+
+/* ---------- bottom sheet ---------- */
+.scrim{position:fixed;inset:0;background:rgba(4,7,10,.62);z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.open{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:61;
+  max-width:var(--maxw);margin:0 auto;
+  background:var(--surface-2);border-radius:22px 22px 0 0;border:1px solid var(--border-strong);border-bottom:none;
+  padding:10px 18px calc(18px + env(safe-area-inset-bottom));
+  transform:translateY(105%);transition:transform .24s cubic-bezier(.3,.9,.3,1);
+  max-height:88dvh;overflow-y:auto;
+}
+.sheet.open{transform:none}
+.sheet .grab{width:38px;height:4px;border-radius:2px;background:var(--border-strong);margin:2px auto 14px}
+.sheet h2{font-size:1.02rem;font-weight:650;margin-bottom:14px}
+.sheet .sec{margin-bottom:16px}
+.sheet .sec .lbl{margin-bottom:8px}
+
+.quicklog{
+  width:100%;display:flex;align-items:center;gap:10px;text-align:left;
+  background:var(--surface-3);border:1px solid var(--border-strong);border-radius:var(--radius-s);
+  padding:11px 13px;margin-bottom:16px;font-size:.88rem;
+}
+.quicklog .zap{color:var(--amber)}
+.quicklog .sub{display:block;color:var(--ink-3);font-size:.78rem;margin-top:2px}
+
+.seg{display:flex;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-s);padding:3px;gap:3px}
+.seg button{flex:1;padding:9px 6px;border-radius:8px;font-size:.86rem;color:var(--ink-2);text-align:center}
+.seg button.sel{background:var(--surface-3);color:var(--ink);font-weight:600;border:1px solid var(--border-strong)}
+.seg .sub{display:block;font-size:.72rem;color:var(--ink-3);font-weight:400;margin-top:1px}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:7px 13px;border-radius:20px;border:1px solid var(--border-strong);background:var(--surface);font-size:.84rem;color:var(--ink-2)}
+.chip.sel{background:var(--amber-dim);border-color:var(--amber);color:var(--amber);font-weight:600}
+.chip.time.sel{background:var(--teal-dim);border-color:var(--teal);color:var(--teal)}
+
+.txt{width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-s);padding:10px 12px;font-size:.9rem}
+.txt::placeholder{color:var(--ink-3)}
+.txt:focus{outline:none;border-color:var(--teal)}
+
+.btn{width:100%;padding:14px;border-radius:14px;font-weight:650;font-size:.98rem;text-align:center}
+.btn-log{background:var(--amber);color:#181109}
+.btn-ghost{background:var(--surface);border:1px solid var(--border-strong);color:var(--ink-2)}
+.btn:active{transform:scale(.985)}
+.btnrow{display:flex;gap:10px}
+
+/* number inputs (settings) */
+.numrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.numrow:last-child{border-bottom:none}
+.numrow label{font-size:.9rem;color:var(--ink-2)}
+.numrow small{display:block;color:var(--ink-3);font-size:.75rem}
+.numrow input{width:92px;background:var(--surface);border:1px solid var(--border-strong);border-radius:9px;padding:8px 10px;text-align:right;font-size:.95rem}
+.numrow input:focus{outline:none;border-color:var(--teal)}
+.wc-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:.87rem}
+.wc-row:last-child{border-bottom:none}
+.wc-row .t{flex:1;color:var(--ink-2)}
+.chip .rmx{margin-left:7px;color:var(--ink-3);font-weight:400}
+.chip.hiddenr{opacity:.45;text-decoration:line-through}
+
+/* ---------- toast ---------- */
+#toast{
+  position:fixed;left:50%;transform:translateX(-50%) translateY(20px);
+  bottom:calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 86px);
+  background:var(--surface-3);border:1px solid var(--border-strong);border-radius:13px;
+  padding:11px 16px;font-size:.88rem;display:flex;gap:14px;align-items:center;
+  opacity:0;pointer-events:none;transition:.22s;z-index:70;white-space:nowrap;
+  box-shadow:0 8px 28px rgba(0,0,0,.5);
+}
+#toast.show{opacity:1;transform:translateX(-50%)}
+#toast button{color:var(--teal);font-weight:650}
+
+/* ---------- SOS overlay ---------- */
+#sos{position:fixed;inset:0;z-index:80;background:var(--bg);display:none;overflow-y:auto}
+#sos.open{display:block}
+.sos-wrap{max-width:var(--maxw);margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 20px calc(30px + env(safe-area-inset-bottom));min-height:100dvh;display:flex;flex-direction:column}
+.sos-close{align-self:flex-end;color:var(--ink-3);font-size:1.5rem;padding:8px 4px}
+.sos-stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:10px}
+.sos-stat .v{font-size:1.5rem;font-weight:700}
+.sos-stat .k{font-size:.76rem;color:var(--ink-2);margin-top:2px}
+.sos-head{font-size:1.45rem;font-weight:750;line-height:1.25;margin:6px 0 18px}
+
+/* ---------- charts & trends ---------- */
+.chartbox{position:relative;margin-top:4px}
+.chartbox svg{display:block;width:100%}
+.chartbox .bar{cursor:pointer}
+.chartbox .bar:hover{opacity:.82}
+.ctip{
+  position:absolute;pointer-events:none;z-index:5;
+  background:var(--surface-3);border:1px solid var(--border-strong);border-radius:9px;
+  padding:6px 10px;font-size:.76rem;white-space:nowrap;color:var(--ink);
+  transform:translate(-50%,-110%);opacity:0;transition:opacity .12s;
+  box-shadow:0 6px 18px rgba(0,0,0,.45);
+}
+.ctip b{font-variant-numeric:tabular-nums}
+.ctip.show{opacity:1}
+.range-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px}
+.mini-seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:2px;gap:2px}
+.mini-seg button{padding:5px 12px;border-radius:7px;font-size:.76rem;color:var(--ink-3)}
+.mini-seg button.sel{background:var(--surface-3);color:var(--ink);font-weight:600}
+.axis-note{font-size:.7rem;color:var(--ink-3);margin-top:6px}
+.hbar-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.hbar-row .name{width:104px;flex-shrink:0;font-size:.8rem;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbar-row .trackh{display:block;flex:1;height:14px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.hbar-row .fillh{display:block;height:100%;background:var(--amber);border-radius:4px 0 0 4px;min-width:2px}
+.hbar-row .valh{width:74px;text-align:right;font-size:.76rem;color:var(--ink-2);flex-shrink:0}
+
+/* insights */
+.insight{display:flex;gap:11px;padding:10px 2px;border-bottom:1px solid var(--border);font-size:.87rem;align-items:flex-start;line-height:1.4}
+.insight:last-child{border-bottom:none}
+.insight .dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex-shrink:0}
+.insight b{font-weight:650}
+
+/* taper proposal */
+.taper{background:linear-gradient(135deg,rgba(45,212,191,.10),rgba(45,212,191,.03));border:1px solid rgba(45,212,191,.35)}
+.taper h3{color:var(--teal)}
+.taper p{font-size:.9rem;margin-bottom:12px}
+.taper .btnrow .btn{padding:11px}
+
+/* money */
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.mcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+.mcard .v{font-size:1.45rem;font-weight:700;line-height:1.15}
+.mcard .v.coral{color:var(--coral)}
+.mcard .v.teal{color:var(--teal)}
+.mcard .k{font-size:.74rem;color:var(--ink-3);margin-top:3px;letter-spacing:.02em}
+.mnote{font-size:.86rem;color:var(--ink-2);line-height:1.5}
+.mnote b{color:var(--ink)}
+@media(min-width:920px){
+  #view-trends .desk-grid,#view-money .desk-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+  .mgrid{grid-template-columns:repeat(4,1fr)}
+}
+
+/* ---------- health ---------- */
+.tl-row{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--border)}
+.tl-row:last-child{border-bottom:none}
+.tl-ico{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;font-size:.72rem;background:var(--surface-2);color:var(--ink-3);font-weight:700}
+.tl-ico.done{background:var(--teal-dim);color:var(--teal)}
+.tl-ico.live{background:var(--teal);color:#07211d;animation:pulse 2.2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(45,212,191,.35)}50%{box-shadow:0 0 0 7px rgba(45,212,191,0)}}
+.tl-main{flex:1;min-width:0}
+.tl-name{font-size:.86rem}
+.tl-name b{font-weight:650}
+.tl-track{display:block;height:5px;border-radius:3px;background:var(--surface-2);margin-top:5px;overflow:hidden}
+.tl-fill{display:block;height:100%;background:var(--teal);border-radius:3px;transition:width .5s}
+.tl-name{display:block}
+.tl-main{display:block}
+.tl-eta{font-size:.72rem;color:var(--ink-3);width:74px;text-align:right;flex-shrink:0}
+.tl-eta.done{color:var(--teal)}
+details.adv{border-bottom:1px solid var(--border);padding:2px 0}
+details.adv:last-of-type{border-bottom:none}
+details.adv summary{cursor:pointer;padding:11px 0;font-size:.92rem;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details.adv summary::-webkit-details-marker{display:none}
+details.adv summary::after{content:'+';color:var(--ink-3);font-size:1.1rem;font-weight:400}
+details.adv[open] summary::after{content:'–'}
+details.adv .body{font-size:.87rem;color:var(--ink-2);padding:0 0 13px;line-height:1.55}
+details.adv .body b{color:var(--ink)}
+details.adv .body p{margin-bottom:8px}
+.hotline{display:flex;gap:10px;align-items:center;background:var(--teal-dim);border:1px solid rgba(45,212,191,.3);border-radius:var(--radius-s);padding:11px 13px;margin-top:8px;text-decoration:none;color:var(--ink)}
+.hotline .n{font-weight:700;color:var(--teal)}
+.hotline small{display:block;color:var(--ink-2);font-size:.75rem}
+.dmg-row{display:flex;gap:20px;flex-wrap:wrap}
+.dmg-row>div{min-width:110px}
+.src-note{font-size:.72rem;color:var(--ink-3);margin-top:10px;line-height:1.45}
+
+/* ---------- SOS flow ---------- */
+.sos-stage{display:none;flex-direction:column;flex:1}
+.sos-stage.on{display:flex}
+.breath-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;min-height:320px}
+.breath-circle{
+  width:170px;height:170px;border-radius:50%;
+  background:radial-gradient(circle at 34% 30%, rgba(45,212,191,.55), rgba(45,212,191,.12) 70%);
+  border:2px solid rgba(45,212,191,.5);
+  display:grid;place-items:center;
+  transition:transform 3.9s cubic-bezier(.4,0,.4,1);
+  transform:scale(.72);
+}
+.breath-circle.grow{transform:scale(1.18)}
+.breath-phase{font-size:1.05rem;font-weight:650;color:var(--teal);letter-spacing:.04em}
+.sos-count{font-size:2.2rem;font-weight:700;color:var(--ink);text-align:center}
+.sos-line{min-height:52px;text-align:center;font-size:.95rem;color:var(--ink-2);padding:0 8px;line-height:1.5;transition:opacity .5s}
+.sos-line em{color:var(--teal);font-style:normal;font-weight:650}
+.verdict-icon{font-size:3rem;text-align:center;margin-bottom:10px}
+.sos-sub{color:var(--ink-2);font-size:.9rem;text-align:center;margin-top:8px}
+
+/* ---------- demo banner ---------- */
+#demobar{position:sticky;top:0;z-index:60;background:var(--blue);color:#0a1626;font-size:.8rem;font-weight:600;text-align:center;padding:7px;display:none}
+#demobar.show{display:block}
+#demobar button{font-weight:750;text-decoration:underline;color:inherit;margin-left:8px}
+
+/* ---------- desktop ---------- */
+.desknav{display:none}
+@media(min-width:920px){
+  :root{--maxw:1020px}
+  #app{padding-bottom:60px}
+  nav.tabbar,#fab-spacer{display:none}
+  header.app{padding-top:18px}
+  .desknav{display:flex;gap:4px;margin-right:14px}
+  .desknav button{padding:8px 16px;border-radius:10px;font-size:.88rem;color:var(--ink-2)}
+  .desknav button.active{background:var(--surface);color:var(--teal);border:1px solid var(--border)}
+  .desknav button.sosnav{color:var(--sos);font-weight:700}
+  #view-today .desk-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+  #view-today .desk-grid .col{min-width:0}
+  #fab{bottom:34px;right:calc(50vw - var(--maxw)/2 + 4px)}
+}
+</style>
+</head>
+<body>
+<div id="demobar">Demo data — you are in a sandbox.<button id="demo-exit">Exit demo</button></div>
+<div id="app">
+  <header class="app">
+    <div class="brand"><span class="dev">श्वास</span><span class="latin">shwaas</span></div>
+    <div class="hdr-right">
+      <nav class="desknav" id="desknav"></nav>
+      <span class="hdr-date" id="hdr-date"></span>
+      <button class="iconbtn" id="btn-settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 1 1-4 0v-.09a1.6 1.6 0 0 0-1.05-1.47 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.97H3a2 2 0 1 1 0-4h.09a1.6 1.6 0 0 0 1.47-1.05 1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.6 1.6 0 0 0 1.77.32h.01a1.6 1.6 0 0 0 .96-1.47V3a2 2 0 1 1 4 0v.09a1.6 1.6 0 0 0 .97 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.6 1.6 0 0 0-.32 1.77v.01a1.6 1.6 0 0 0 1.47.96H21a2 2 0 1 1 0 4h-.09a1.6 1.6 0 0 0-1.47.97z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= TODAY ================= -->
+    <section class="view active" id="view-today">
+      <div class="desk-grid">
+      <div class="col">
+        <div class="card" id="card-streak">
+          <h3>Since last cigarette</h3>
+          <div class="streak-time mono" id="streak-clock">—</div>
+          <div class="streak-sub" id="streak-sub"></div>
+        </div>
+        <div class="card">
+          <h3>Today</h3>
+          <div class="today-row">
+            <div>
+              <div class="lbl">Cigarettes</div>
+              <div class="bignum num" id="today-count">0</div>
+            </div>
+            <div>
+              <div class="lbl">Spent</div>
+              <div class="money-num num" id="today-spend">₹0</div>
+            </div>
+            <div style="margin-left:auto;text-align:right">
+              <div class="lbl">Yesterday</div>
+              <div class="num" style="font-size:1.05rem;color:var(--ink-2)" id="yesterday-line">—</div>
+            </div>
+          </div>
+          <div class="basebar" id="basebar">
+            <div class="track"><div class="fill" id="base-fill"></div><div class="over" id="base-over"></div></div>
+            <div class="cap"><span id="base-label"></span><span id="base-count"></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <h3>Logged today</h3>
+          <ul class="loglist" id="today-list"></ul>
+          <div class="empty" id="today-empty">Nothing yet. When it happens, log it honestly — that's the whole deal.</div>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- ================= TRENDS ================= -->
+    <section class="view" id="view-trends">
+      <div id="taper-slot"></div>
+      <div class="desk-grid">
+      <div class="col">
+        <div class="card">
+          <div class="range-row">
+            <h3 style="margin:0">Per day</h3>
+            <div style="display:flex;gap:8px">
+              <div class="mini-seg" id="metric-seg"></div>
+              <div class="mini-seg" id="range-seg"></div>
+            </div>
+          </div>
+          <div class="chartbox" id="chart-daily"></div>
+        </div>
+        <div class="card">
+          <h3>Rolling 7-day average</h3>
+          <div class="chartbox" id="chart-rolling"></div>
+          <div class="axis-note" id="rolling-note"></div>
+        </div>
+        <div class="card">
+          <h3>Insights</h3>
+          <div id="insights"></div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <h3>By hour of day</h3>
+          <div class="chartbox" id="chart-hours"></div>
+        </div>
+        <div class="card">
+          <h3>By weekday <span style="text-transform:none;letter-spacing:0">(avg/day)</span></h3>
+          <div class="chartbox" id="chart-weekday"></div>
+        </div>
+        <div class="card">
+          <h3>Why you smoked</h3>
+          <div id="chart-reasons"></div>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- ================= MONEY ================= -->
+    <section class="view" id="view-money">
+      <div class="mgrid" id="money-cards"></div>
+      <div class="desk-grid">
+      <div class="col">
+        <div class="card">
+          <h3>If this money worked instead</h3>
+          <div class="mnote" id="money-sip"></div>
+        </div>
+        <div class="card">
+          <h3>The trader's view</h3>
+          <div class="mnote" id="money-trade"></div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <h3>Loose premium</h3>
+          <div class="mnote" id="money-premium"></div>
+        </div>
+        <div class="card">
+          <h3>Versus baseline</h3>
+          <div class="mnote" id="money-baseline"></div>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- ================= HEALTH ================= -->
+    <section class="view" id="view-health">
+      <div class="desk-grid">
+      <div class="col">
+        <div class="card">
+          <h3>Damage, counted honestly</h3>
+          <div class="dmg-row" id="health-damage"></div>
+          <div class="src-note">Life-cost estimate: ~17 minutes per cigarette (men) — Jackson, Jarvis &amp; West, <i>Addiction</i> 2025 (UCL). Population average, not a personal prediction — but the direction is not in doubt.</div>
+        </div>
+        <div class="card">
+          <h3>Your body, repairing itself</h3>
+          <p style="font-size:.84rem;color:var(--ink-2);margin-bottom:10px">Recovery restarts from your last cigarette — currently <b class="num" id="health-since">—</b> ago. Timelines: WHO / US CDC / NHS.</p>
+          <div id="health-timeline"></div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <h3>How people actually quit</h3>
+          <details class="adv">
+            <summary>The craving playbook (works in 3–5 min)</summary>
+            <div class="body">
+              <p>A craving is a wave — it <b>peaks and dies in about 3–5 minutes</b> whether or not you smoke. Your job is not to fight it forever; it's to outlast one wave at a time. That's what the SOS button is for.</p>
+              <p>The <b>4 Ds</b>: <b>Delay</b> (the wave dies on its own) · <b>Deep breathe</b> (slow, into the belly) · <b>Drink water</b> (sip slowly) · <b>Do something else</b> (change room, walk, wash your face).</p>
+              <p><b>Urge surfing:</b> instead of arguing with the craving, observe it like a trade you're not taking. Where do you feel it? Is it rising or falling? Watched cravings die faster than fought ones.</p>
+            </div>
+          </details>
+          <details class="adv">
+            <summary>Nicotine replacement (NRT)</summary>
+            <div class="body">
+              <p>Patches, gum and lozenges roughly <b>double</b> the odds of quitting successfully by taking the edge off withdrawal while you break the habit loop. Available over the counter at Indian pharmacies (e.g. 2&nbsp;mg / 4&nbsp;mg nicotine gum).</p>
+              <p>Worth a conversation with a doctor first — especially with any heart condition. This app is information, not medical advice.</p>
+            </div>
+          </details>
+          <details class="adv">
+            <summary>The reframe that sticks</summary>
+            <div class="body">
+              <p>The Allen Carr insight: smoking doesn't relieve stress — it relieves <b>nicotine withdrawal</b>, which the last cigarette caused. The "pleasure" is just the itch stopping.</p>
+              <p>So quitting isn't giving something up. There is no sacrifice. A craving is the addiction dying, not you missing out. Watch it die and keep your money.</p>
+            </div>
+          </details>
+          <details class="adv">
+            <summary>Free human help (India)</summary>
+            <div class="body">
+              <p>Trained counsellors, free, in English, Hindi + 15 regional languages. Evidence-based plans and follow-up calls.</p>
+              <a class="hotline" href="tel:18001122356"><span>📞</span><span><span class="n">1800-112-356</span><small>National Tobacco Quitline — toll-free</small></span></a>
+              <a class="hotline" href="tel:01122901701"><span>📱</span><span><span class="n">011-22901701</span><small>mCessation — give a missed call, they call back</small></span></a>
+            </div>
+          </details>
+        </div>
+      </div>
+      </div>
+    </section>
+  </main>
+
+  <button id="fab">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    Log cigarette
+  </button>
+</div>
+
+<nav class="tabbar">
+  <div class="row">
+    <button class="tab active" data-view="today">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.8V20h13V9.8"/></svg>
+      Today
+    </button>
+    <button class="tab" data-view="trends">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 14 4-5 3 3 5-6"/></svg>
+      Trends
+    </button>
+    <button class="tab tab-sos" id="tab-sos" aria-label="Craving SOS">
+      <span class="puck">SOS</span>
+    </button>
+    <button class="tab" data-view="money">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4h12M6 8.5h12M6 8.5c4 0 6.5 1.6 6.5 4.4 0 2.6-2.2 4.1-5.5 4.1H6l6.5 6"/></svg>
+      Money
+    </button>
+    <button class="tab" data-view="health">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.3-9.2-9C1.2 7.6 3.6 4.5 6.8 4.5c2 0 3.7 1.1 4.6 2.8l.6 1.1.6-1.1c.9-1.7 2.6-2.8 4.6-2.8 3.2 0 5.6 3.1 4 6.5C19 15.7 12 20 12 20z"/></svg>
+      Health
+    </button>
+  </div>
+</nav>
+
+<!-- ============ LOG SHEET ============ -->
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet-log">
+  <div class="grab"></div>
+  <h2>Log a cigarette</h2>
+  <button class="quicklog" id="quicklog" style="display:none">
+    <span class="zap">⚡</span>
+    <span style="flex:1">Same as last<span class="sub" id="quicklog-sub"></span></span>
+    <span style="color:var(--ink-3)">→</span>
+  </button>
+  <div class="sec">
+    <div class="lbl">When</div>
+    <div class="chips" id="time-chips"></div>
+    <input type="datetime-local" class="txt" id="time-custom" style="display:none;margin-top:10px">
+  </div>
+  <div class="sec">
+    <div class="lbl">Bought as</div>
+    <div class="seg" id="src-seg"></div>
+  </div>
+  <div class="sec">
+    <div class="lbl">Why <span style="text-transform:none;letter-spacing:0">(optional — honesty makes trends useful)</span></div>
+    <div class="chips" id="reason-chips"></div>
+  </div>
+  <div class="sec">
+    <input class="txt" id="log-note" placeholder="Note (optional)" maxlength="120">
+  </div>
+  <button class="btn btn-log" id="btn-dolog">Log it</button>
+</div>
+
+<!-- ============ SETTINGS SHEET (core) ============ -->
+<div class="sheet" id="sheet-settings">
+  <div class="grab"></div>
+  <h2>Settings</h2>
+  <div class="sec">
+    <div class="lbl">Prices</div>
+    <div class="numrow"><label>Loose cigarette<small>per stick</small></label><input type="number" id="set-loose" min="1" step="0.5" inputmode="decimal"></div>
+    <div class="numrow"><label>Pack price<small>full pack</small></label><input type="number" id="set-pack" min="1" step="1" inputmode="decimal"></div>
+    <div class="numrow"><label>Pack size<small>sticks per pack</small></label><input type="number" id="set-packsize" min="1" step="1" inputmode="numeric"></div>
+    <div class="numrow"><label>Baseline<small>cigs/day before tracking</small></label><input type="number" id="set-baseline" min="1" step="1" inputmode="numeric"></div>
+    <div class="numrow"><label>Day starts at<small>late-night cigs count to the previous day</small></label><input type="number" id="set-daystart" min="0" max="6" step="1" inputmode="numeric"></div>
+  </div>
+  <button class="btn btn-log" id="btn-savesettings" style="background:var(--teal);color:#07211d">Save numbers</button>
+
+  <div class="sec" style="margin-top:22px">
+    <div class="lbl">Why-cards <span style="text-transform:none;letter-spacing:0">— your own words, shown back to you in SOS</span></div>
+    <div id="whycard-list"></div>
+    <div class="btnrow" style="margin-top:8px">
+      <input class="txt" id="whycard-input" placeholder="e.g. I want to out-breathe my kids' kids" maxlength="140" style="flex:1">
+      <button class="btn btn-ghost" id="whycard-add" style="width:76px;flex:none">Add</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="lbl">Reasons on the log sheet</div>
+    <div class="chips" id="settings-reasons"></div>
+    <div id="settings-reasons-hidden"></div>
+    <div class="btnrow" style="margin-top:10px">
+      <input class="txt" id="reason-input" placeholder="Add a custom reason" maxlength="24" style="flex:1">
+      <button class="btn btn-ghost" id="reason-add" style="width:76px;flex:none">Add</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="lbl">Sync</div>
+    <div id="sync-slot"><p style="font-size:.85rem;color:var(--ink-3)">Cross-device sync (phone ↔ laptop) wires up in the Firebase step — coming next. Until then, export/import moves data.</p></div>
+  </div>
+
+  <div class="sec">
+    <div class="lbl">Data</div>
+    <div class="btnrow">
+      <button class="btn btn-ghost" id="btn-export">Download backup</button>
+      <button class="btn btn-ghost" id="btn-copy">Copy JSON</button>
+    </div>
+    <div class="btnrow" style="margin-top:10px">
+      <button class="btn btn-ghost" id="btn-import">Import file</button>
+      <button class="btn btn-ghost" id="btn-paste">Paste import</button>
+    </div>
+    <input type="file" id="import-file" accept="application/json,.json" style="display:none">
+    <button class="btn" id="btn-wipe" style="margin-top:16px;background:var(--coral-dim);border:1px solid var(--coral);color:var(--coral)">Erase all data</button>
+  </div>
+  <p style="font-size:.75rem;color:var(--ink-3);margin-top:4px;padding-bottom:8px">Price changes apply to future logs only — history keeps the price you actually paid.</p>
+</div>
+
+<!-- ============ SOS — full-screen craving flow ============ -->
+<div id="sos">
+  <div class="sos-wrap">
+    <button class="sos-close" id="sos-close" aria-label="Close">✕</button>
+
+    <div class="sos-stage" id="sos-stage-stats">
+      <div class="sos-head">Craving. Okay.<br>Thirty seconds of honesty first.</div>
+      <div id="sos-stats"></div>
+      <div style="flex:1"></div>
+      <div class="btnrow" style="margin-top:18px">
+        <button class="btn btn-ghost" id="sos-caved">I caved</button>
+        <button class="btn" style="background:var(--teal);color:#07211d" id="sos-ride">Ride it out — 3 min</button>
+      </div>
+    </div>
+
+    <div class="sos-stage" id="sos-stage-breathe">
+      <div class="sos-count num" id="sos-timer">3:00</div>
+      <div class="breath-wrap">
+        <div class="breath-circle" id="breath-circle"><span class="breath-phase" id="breath-phase">Breathe in</span></div>
+        <div class="sos-line" id="sos-line"></div>
+      </div>
+      <div class="btnrow">
+        <button class="btn btn-ghost" id="sos-give">I caved</button>
+        <button class="btn" style="background:var(--surface-3);border:1px solid var(--border-strong)" id="sos-extend">+2 min</button>
+        <button class="btn" style="background:var(--teal);color:#07211d" id="sos-won">It passed</button>
+      </div>
+    </div>
+
+    <div class="sos-stage" id="sos-stage-verdict">
+      <div style="flex:1"></div>
+      <div class="verdict-icon">🌊</div>
+      <div class="sos-head" style="text-align:center" id="verdict-head"></div>
+      <div class="sos-sub" id="verdict-sub"></div>
+      <div style="flex:1"></div>
+      <button class="btn" style="background:var(--teal);color:#07211d" id="verdict-done">Back to life</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ============================================================
+   SHWAAS — data layer
+   localStorage-first; every record carries a UUID + timestamps
+   + tombstones so a future Firestore sync can merge by id.
+   ============================================================ */
+const IS_DEMO = new URLSearchParams(location.search).has('demo');
+const LS_KEY = IS_DEMO ? 'shwaas.demo' : 'shwaas.v1';
+
+const DEFAULT_REASONS = [
+  {id:'stress',   label:'Stress / mood'},
+  {id:'social',   label:'Social / event'},
+  {id:'boredom',  label:'Boredom'},
+  {id:'intimacy', label:'Intimacy'},
+  {id:'trading',  label:'Trading'},
+  {id:'chai',     label:'Chai / coffee'},
+];
+
+function freshStore(){
+  const t = Date.now();
+  return {
+    version:1,
+    settings:{
+      loosePrice:22, packPrice:390, packSize:20,
+      baselinePerDay:13, dayStartHour:4,
+      cap:null,                       // {value, setAt} once taper accepted
+      reasons:DEFAULT_REASONS.map(r=>({...r})),
+      createdAt:t, updatedAt:0, // 0 = pristine defaults; any real settings (import/sync) win
+    },
+    smokes:[],    // {id, ts, source:'loose'|'pack', reason, note, cost, createdAt, updatedAt, deleted?}
+    cravings:[],  // {id, ts, outcome:'resisted'|'smoked'|'dismissed', durationSec, createdAt, updatedAt}
+    whyCards:[],  // {id, text, createdAt, updatedAt, deleted?}
+  };
+}
+
+let DB = load();
+function load(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(!raw) return freshStore();
+    const d = JSON.parse(raw);
+    if(!d || d.version !== 1) return freshStore();
+    // heal missing keys after future migrations
+    const f = freshStore();
+    for(const k of Object.keys(f)) if(d[k]===undefined) d[k]=f[k];
+    for(const k of Object.keys(f.settings)) if(d.settings[k]===undefined) d.settings[k]=f.settings[k];
+    return d;
+  }catch(e){ console.error('load failed', e); return freshStore(); }
+}
+function save(){
+  localStorage.setItem(LS_KEY, JSON.stringify(DB));
+  if(window.Sync) Sync.onLocalChange();   // hook for the Firebase layer
+}
+function touchS(){ DB.settings.updatedAt = Date.now(); save(); } // ONLY on real settings changes — keeps last-write-wins honest
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-'+Date.now()+'-'+Math.random().toString(36).slice(2));
+
+/* ---------- time & day math (day rolls at settings.dayStartHour) ---------- */
+const S = () => DB.settings;
+function dayKey(ts){
+  const d = new Date(ts - S().dayStartHour*3600e3);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+const todayKey = () => dayKey(Date.now());
+function keyOffset(key, days){ // key ± n days -> key
+  const [y,m,d] = key.split('-').map(Number);
+  const dt = new Date(y, m-1, d + days);
+  return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+}
+function fmtDur(ms){
+  if(ms==null) return '—';
+  const s = Math.max(0, Math.floor(ms/1000));
+  const d = Math.floor(s/86400), h = Math.floor(s%86400/3600), m = Math.floor(s%3600/60), sec = s%60;
+  if(d>0) return d+'d '+h+'h';
+  if(h>0) return h+'h '+m+'m';
+  return m+'m '+String(sec).padStart(2,'0')+'s';
+}
+const fmtINR = n => '₹' + Math.round(n).toLocaleString('en-IN');
+const fmtClock = ts => new Date(ts).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase().replace(' ','');
+
+/* ---------- core queries ---------- */
+const activeSmokes = () => DB.smokes.filter(s=>!s.deleted).sort((a,b)=>a.ts-b.ts);
+const lastSmoke = () => { const a = activeSmokes(); return a.length ? a[a.length-1] : null; };
+function perStick(source){ return source==='pack' ? S().packPrice/S().packSize : S().loosePrice; }
+function dayStats(key){
+  let count=0, spend=0;
+  for(const s of DB.smokes){ if(!s.deleted && dayKey(s.ts)===key){ count++; spend+=s.cost; } }
+  return {count, spend};
+}
+function trackedDays(){
+  const a = activeSmokes();
+  if(!a.length) return 0;
+  return new Set(a.map(s=>dayKey(s.ts))).size;
+}
+function longestGap(){
+  const a = activeSmokes();
+  if(a.length===0) return null;
+  let best = Date.now() - a[a.length-1].ts;
+  for(let i=1;i<a.length;i++) best = Math.max(best, a[i].ts - a[i-1].ts);
+  return best;
+}
+function cravingStats(days=7){
+  const cut = Date.now() - days*86400e3;
+  const rec = DB.cravings.filter(c=>c.ts>=cut && c.outcome!=='dismissed');
+  const beaten = rec.filter(c=>c.outcome==='resisted').length;
+  return {total:rec.length, beaten};
+}
+
+/* ---------- mutations ---------- */
+function addSmoke({ts, source, reason, note}){
+  const t = Date.now();
+  const rec = {id:uuid(), ts, source, reason:reason||null, note:(note||'').trim()||null,
+               cost:+perStick(source).toFixed(2), createdAt:t, updatedAt:t};
+  DB.smokes.push(rec); save(); renderAll();
+  return rec;
+}
+function removeSmoke(id){
+  const s = DB.smokes.find(x=>x.id===id);
+  if(s){ s.deleted=true; s.updatedAt=Date.now(); save(); renderAll(); }
+}
+function restoreSmoke(id){
+  const s = DB.smokes.find(x=>x.id===id);
+  if(s){ delete s.deleted; s.updatedAt=Date.now(); save(); renderAll(); }
+}
+function addCraving(outcome, durationSec){
+  const t = Date.now();
+  DB.cravings.push({id:uuid(), ts:t, outcome, durationSec:durationSec||0, createdAt:t, updatedAt:t});
+  save(); renderAll();
+}
+
+/* ============================================================
+   DEMO SEED — ?demo=1 sandbox (separate storage key)
+   ============================================================ */
+function mulberry32(a){return function(){let t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function seedDemo(){
+  if(DB.smokes.length) return; // already seeded
+  const rnd = mulberry32(20260803);
+  const reasons = ['stress','chai','boredom','social','trading','intimacy',null];
+  const rWeights = [.28,.20,.15,.12,.10,.03,.12];
+  const pickReason = ()=>{ let x=rnd(), acc=0; for(let i=0;i<rWeights.length;i++){acc+=rWeights[i]; if(x<acc) return reasons[i];} return null; };
+  const t0 = Date.now();
+  for(let back=21; back>=0; back--){
+    const base = new Date(t0 - back*86400e3);
+    const wd = base.getDay(), weekend = wd===0||wd===6;
+    const officeSlots = [9.5,11,13.5,15,16.4,17.8];
+    const eveSlots = [19.5,20.7,22,23.2];
+    const wkndSlots = [10.5,12,13.5,15.5,17,19,20.5,22,23.5];
+    let slots = weekend ? wkndSlots : officeSlots.concat(eveSlots);
+    slots = slots.filter(()=>rnd()>0.22);
+    if(back<8 && rnd()>.4) slots.push(weekend?21.7:18.6); // recent uptick
+    for(const h of slots){
+      const dt = new Date(base); dt.setHours(Math.floor(h), Math.round((h%1)*60) + Math.floor(rnd()*14), 0, 0);
+      if(dt.getTime()>t0) continue;
+      const office = !weekend && h>=9 && h<18;
+      const source = office ? 'loose' : 'pack';
+      let reason = pickReason();
+      if(!weekend && (wd===2||wd===4) && (Math.abs(h-9.5)<.6||Math.abs(h-15)<.6) && rnd()>.35) reason='trading';
+      if(weekend && rnd()>.5) reason='social';
+      const t = Date.now();
+      DB.smokes.push({id:uuid(), ts:dt.getTime(), source, reason, note:null,
+        cost:+((source==='pack'?390/20:22)).toFixed(2), createdAt:t, updatedAt:t});
+    }
+  }
+  for(let back=5; back>=0; back--){
+    const n = 1+Math.floor(rnd()*2);
+    for(let i=0;i<n;i++){
+      const dt = new Date(t0 - back*86400e3); dt.setHours(10+Math.floor(rnd()*11), Math.floor(rnd()*60),0,0);
+      if(dt.getTime()>t0) continue;
+      DB.cravings.push({id:uuid(), ts:dt.getTime(), outcome:rnd()<.6?'resisted':'smoked', durationSec:120+Math.floor(rnd()*180), createdAt:dt.getTime(), updatedAt:dt.getTime()});
+    }
+  }
+  save();
+}
+
+/* ============================================================
+   UI — navigation
+   ============================================================ */
+const VIEWS = ['today','trends','money','health'];
+let currentView = 'today';
+function showView(v){
+  currentView = v;
+  document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active', el.id==='view-'+v));
+  document.querySelectorAll('.tab[data-view]').forEach(el=>el.classList.toggle('active', el.dataset.view===v));
+  document.querySelectorAll('#desknav button[data-view]').forEach(el=>el.classList.toggle('active', el.dataset.view===v));
+  window.scrollTo({top:0});
+  renderAll();
+}
+document.querySelectorAll('.tab[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
+// desktop nav
+const desknav = document.getElementById('desknav');
+VIEWS.forEach(v=>{
+  const b=document.createElement('button'); b.dataset.view=v; b.textContent=v[0].toUpperCase()+v.slice(1);
+  b.addEventListener('click',()=>showView(v)); desknav.appendChild(b);
+});
+const sosNavBtn=document.createElement('button'); sosNavBtn.className='sosnav'; sosNavBtn.textContent='SOS';
+sosNavBtn.addEventListener('click',()=>openSOS()); desknav.appendChild(sosNavBtn);
+
+/* ============================================================
+   UI — log sheet
+   ============================================================ */
+const scrim = document.getElementById('scrim');
+const sheetLog = document.getElementById('sheet-log');
+const sheetSettings = document.getElementById('sheet-settings');
+let logState = {offsetMin:0, custom:null, source:'loose', reason:null};
+
+function openSheet(el){ scrim.classList.add('open'); el.classList.add('open'); }
+function closeSheets(){ scrim.classList.remove('open'); document.querySelectorAll('.sheet').forEach(s=>s.classList.remove('open')); }
+scrim.addEventListener('click', closeSheets);
+
+function suggestSource(){
+  const todays = activeSmokes().filter(s=>dayKey(s.ts)===todayKey());
+  if(todays.length) return todays[todays.length-1].source;
+  const d = new Date(), wd=d.getDay(), h=d.getHours();
+  return (wd>=1 && wd<=5 && h>=9 && h<18) ? 'loose' : 'pack';
+}
+
+const TIME_OPTS = [{m:0,l:'Now'},{m:15,l:'-15m'},{m:30,l:'-30m'},{m:60,l:'-1h'},{m:-1,l:'Custom'}];
+function renderLogSheet(){
+  // time chips
+  const tc = document.getElementById('time-chips');
+  tc.innerHTML='';
+  TIME_OPTS.forEach(o=>{
+    const c=document.createElement('button');
+    c.className='chip time'+(logState.offsetMin===o.m?' sel':'');
+    c.textContent=o.l;
+    c.addEventListener('click',()=>{
+      logState.offsetMin=o.m;
+      document.getElementById('time-custom').style.display = o.m===-1?'block':'none';
+      if(o.m===-1){
+        const d=new Date(Date.now()-60e3*30);
+        d.setSeconds(0,0);
+        const pad=n=>String(n).padStart(2,'0');
+        document.getElementById('time-custom').value = d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+      }
+      renderLogSheet();
+    });
+    tc.appendChild(c);
+  });
+  // source segment
+  const seg = document.getElementById('src-seg');
+  seg.innerHTML='';
+  [['loose','Loose','₹'+S().loosePrice+' / stick'],['pack','From pack','₹'+(S().packPrice/S().packSize).toFixed(2).replace(/\.00$/,'')+' / stick']].forEach(([id,l,sub])=>{
+    const b=document.createElement('button');
+    b.className = logState.source===id?'sel':'';
+    b.innerHTML = l+'<span class="sub">'+sub+'</span>';
+    b.addEventListener('click',()=>{ logState.source=id; renderLogSheet(); });
+    seg.appendChild(b);
+  });
+  // reason chips
+  const rc = document.getElementById('reason-chips');
+  rc.innerHTML='';
+  S().reasons.filter(r=>!r.hidden).forEach(r=>{
+    const c=document.createElement('button');
+    c.className='chip'+(logState.reason===r.id?' sel':'');
+    c.textContent=r.label;
+    c.addEventListener('click',()=>{ logState.reason = logState.reason===r.id?null:r.id; renderLogSheet(); });
+    rc.appendChild(c);
+  });
+  // quick log
+  const last = lastSmoke();
+  const q = document.getElementById('quicklog');
+  if(last){
+    q.style.display='flex';
+    const rl = last.reason ? (S().reasons.find(r=>r.id===last.reason)||{}).label||last.reason : 'no reason';
+    document.getElementById('quicklog-sub').textContent = (last.source==='loose'?'Loose':'Pack')+' · '+rl+' · now';
+  } else q.style.display='none';
+}
+function openLogSheet(){
+  logState = {offsetMin:0, custom:null, source:suggestSource(), reason:null};
+  document.getElementById('log-note').value='';
+  document.getElementById('time-custom').style.display='none';
+  renderLogSheet();
+  openSheet(sheetLog);
+}
+document.getElementById('fab').addEventListener('click', openLogSheet);
+document.getElementById('quicklog').addEventListener('click', ()=>{
+  const last = lastSmoke();
+  const rec = addSmoke({ts:Date.now(), source:last.source, reason:last.reason, note:null});
+  closeSheets(); toastUndo(rec);
+});
+document.getElementById('btn-dolog').addEventListener('click', ()=>{
+  let ts = Date.now() - (logState.offsetMin>0 ? logState.offsetMin*60e3 : 0);
+  if(logState.offsetMin===-1){
+    const v = document.getElementById('time-custom').value;
+    if(v) ts = new Date(v).getTime();
+  }
+  const rec = addSmoke({ts, source:logState.source, reason:logState.reason, note:document.getElementById('log-note').value});
+  closeSheets(); toastUndo(rec);
+});
+
+/* ---------- toast ---------- */
+let toastTimer=null;
+function toast(msg, actionLabel, action, ms=5000){
+  const t = document.getElementById('toast');
+  t.innerHTML='';
+  const span=document.createElement('span'); span.textContent=msg; t.appendChild(span);
+  if(actionLabel){
+    const b=document.createElement('button'); b.textContent=actionLabel;
+    b.addEventListener('click',()=>{ action(); hideToast(); });
+    t.appendChild(b);
+  }
+  t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(hideToast, ms);
+}
+function hideToast(){ document.getElementById('toast').classList.remove('show'); }
+function toastUndo(rec){ toast('Logged · '+fmtINR(rec.cost), 'Undo', ()=>removeSmoke(rec.id), 6000); }
+
+/* ============================================================
+   UI — settings (core subset)
+   ============================================================ */
+document.getElementById('btn-settings').addEventListener('click', ()=>{
+  document.getElementById('set-loose').value = S().loosePrice;
+  document.getElementById('set-pack').value = S().packPrice;
+  document.getElementById('set-packsize').value = S().packSize;
+  document.getElementById('set-baseline').value = S().baselinePerDay;
+  document.getElementById('set-daystart').value = S().dayStartHour;
+  renderSettingsExtras();
+  openSheet(sheetSettings);
+});
+document.getElementById('btn-savesettings').addEventListener('click', ()=>{
+  const num = (id,fb)=>{ const v=parseFloat(document.getElementById(id).value); return isFinite(v)&&v>0?v:fb; };
+  S().loosePrice = num('set-loose', S().loosePrice);
+  S().packPrice = num('set-pack', S().packPrice);
+  S().packSize = Math.round(num('set-packsize', S().packSize));
+  S().baselinePerDay = Math.round(num('set-baseline', S().baselinePerDay));
+  const ds = parseFloat(document.getElementById('set-daystart').value);
+  S().dayStartHour = (isFinite(ds)&&ds>=0&&ds<=6) ? Math.round(ds) : S().dayStartHour;
+  touchS(); closeSheets(); renderAll(); toast('Settings saved');
+});
+
+/* ---------- settings: why-cards + reasons + data ---------- */
+function renderSettingsExtras(){
+  if(window.Sync) Sync.renderSlot();
+  // why-cards
+  const wl=document.getElementById('whycard-list');
+  const cards=DB.whyCards.filter(c=>!c.deleted);
+  wl.innerHTML = cards.length?'':'<div class="empty">Write 2–3 on a clear-headed day. They fight for you at the weakest moment.</div>';
+  cards.forEach(c=>{
+    const row=document.createElement('div'); row.className='wc-row';
+    const t=document.createElement('span'); t.className='t'; t.textContent='“'+c.text+'”';
+    const x=document.createElement('button'); x.className='log-x'; x.textContent='✕';
+    x.addEventListener('click',()=>{ c.deleted=true; c.updatedAt=Date.now(); save(); renderSettingsExtras(); });
+    row.append(t,x); wl.appendChild(row);
+  });
+  // reasons
+  const rc=document.getElementById('settings-reasons');
+  rc.innerHTML='';
+  S().reasons.filter(r=>!r.hidden).forEach(r=>{
+    const c=document.createElement('button'); c.className='chip';
+    c.innerHTML=escapeHtml(r.label)+'<span class="rmx">✕</span>';
+    c.addEventListener('click',()=>{ r.hidden=true; touchS(); renderSettingsExtras(); });
+    rc.appendChild(c);
+  });
+  const hid=S().reasons.filter(r=>r.hidden);
+  const hc=document.getElementById('settings-reasons-hidden');
+  hc.innerHTML='';
+  if(hid.length){
+    const l=document.createElement('div'); l.className='lbl'; l.style.margin='10px 0 8px'; l.textContent='Hidden — tap to restore';
+    hc.appendChild(l);
+    const wrap=document.createElement('div'); wrap.className='chips';
+    hid.forEach(r=>{
+      const c=document.createElement('button'); c.className='chip hiddenr'; c.textContent=r.label;
+      c.addEventListener('click',()=>{ delete r.hidden; touchS(); renderSettingsExtras(); });
+      wrap.appendChild(c);
+    });
+    hc.appendChild(wrap);
+  }
+}
+document.getElementById('whycard-add').addEventListener('click',()=>{
+  const inp=document.getElementById('whycard-input');
+  const v=inp.value.trim();
+  if(!v) return;
+  const t=Date.now();
+  DB.whyCards.push({id:uuid(), text:v, createdAt:t, updatedAt:t});
+  inp.value=''; save(); renderSettingsExtras();
+});
+document.getElementById('reason-add').addEventListener('click',()=>{
+  const inp=document.getElementById('reason-input');
+  const v=inp.value.trim();
+  if(!v) return;
+  S().reasons.push({id:'c-'+uuid().slice(0,8), label:v});
+  inp.value=''; touchS(); renderSettingsExtras();
+});
+
+/* ---------- export / import ---------- */
+function exportPayload(){
+  return {app:'shwaas', version:1, exportedAt:new Date().toISOString(),
+          data:{settings:S(), smokes:DB.smokes, cravings:DB.cravings, whyCards:DB.whyCards}};
+}
+function mergeData(payload){
+  if(!payload || payload.app!=='shwaas' || !payload.data) throw new Error('Not a Shwaas backup');
+  let added=0, updated=0;
+  for(const kind of ['smokes','cravings','whyCards']){
+    const map=new Map(DB[kind].map(r=>[r.id,r]));
+    for(const rec of payload.data[kind]||[]){
+      if(!rec||!rec.id) continue;
+      const cur=map.get(rec.id);
+      if(!cur){ DB[kind].push(rec); map.set(rec.id,rec); added++; }
+      else if((rec.updatedAt||0)>(cur.updatedAt||0)){ Object.assign(cur,rec); updated++; }
+    }
+  }
+  const inSet=payload.data.settings;
+  if(inSet && (inSet.updatedAt||0)>(S().updatedAt||0)) DB.settings={...S(), ...inSet};
+  save(); renderAll();
+  return {added, updated};
+}
+document.getElementById('btn-export').addEventListener('click',()=>{
+  const blob=new Blob([JSON.stringify(exportPayload(),null,1)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='shwaas-backup-'+todayKey()+'.json';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('Backup downloaded');
+});
+document.getElementById('btn-copy').addEventListener('click',async()=>{
+  try{ await navigator.clipboard.writeText(JSON.stringify(exportPayload())); toast('Copied to clipboard'); }
+  catch(e){ toast('Clipboard blocked — use Download instead'); }
+});
+document.getElementById('btn-import').addEventListener('click',()=>document.getElementById('import-file').click());
+document.getElementById('import-file').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{ const r=mergeData(JSON.parse(rd.result)); toast(`Imported: ${r.added} new, ${r.updated} updated`); renderSettingsExtras(); }
+    catch(err){ toast('Import failed: '+err.message); }
+  };
+  rd.readAsText(f); e.target.value='';
+});
+document.getElementById('btn-paste').addEventListener('click',async()=>{
+  try{
+    const txt=await navigator.clipboard.readText();
+    const r=mergeData(JSON.parse(txt));
+    toast(`Imported: ${r.added} new, ${r.updated} updated`); renderSettingsExtras();
+  }catch(e){ toast('Paste import failed — try the file route'); }
+});
+document.getElementById('btn-wipe').addEventListener('click',()=>{
+  if(!confirm('Erase ALL Shwaas data on this device? A downloaded backup is the only way back.')) return;
+  if(!confirm('Last chance — really erase everything?')) return;
+  localStorage.removeItem(LS_KEY);
+  DB=freshStore(); save(); closeSheets(); renderAll();
+  toast('All data erased');
+});
+
+/* ---------- PWA: service worker + install ---------- */
+if('serviceWorker' in navigator && (location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname))){
+  addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw:',e)));
+}
+let deferredInstall=null;
+addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault(); deferredInstall=e;
+  const slot=document.getElementById('sync-slot');
+  if(!document.getElementById('btn-install')){
+    const b=document.createElement('button');
+    b.className='btn btn-ghost'; b.id='btn-install'; b.style.marginTop='8px';
+    b.textContent='Install Shwaas on this device';
+    b.addEventListener('click',async()=>{ if(deferredInstall){ deferredInstall.prompt(); deferredInstall=null; b.remove(); } });
+    slot.appendChild(b);
+  }
+});
+
+/* ============================================================
+   UI — SOS craving flow (stats → box breathing → verdict)
+   ============================================================ */
+const SOS_LINES = [
+  'This craving <em>peaks and dies in ~3 minutes</em> — fed or not.',
+  'The cigarette doesn’t relieve stress. It relieves the withdrawal <em>it caused</em>.',
+  'You’re not giving anything up. You’re <em>taking your lungs back</em>.',
+  'A guaranteed <em>−100% trade</em>. You’d never take it on the chart.',
+  'The streak you’d reset took <em>real hours</em> to build. This wave takes minutes to die.',
+  'Future you is watching this <em>exact moment</em>.',
+  'Watch the urge like a trade you’re not taking. It’s already <em>losing steam</em>.',
+];
+const sos = {stage:null, timer:null, remaining:0, elapsed:0, lines:[], lineIdx:0};
+
+function sosShowStage(name){
+  sos.stage=name;
+  document.querySelectorAll('.sos-stage').forEach(el=>el.classList.toggle('on', el.id==='sos-stage-'+name));
+}
+function openSOS(){
+  const last = lastSmoke();
+  const since = last ? Date.now()-last.ts : null;
+  const mk = todayKey().slice(0,7);
+  let monthSpend=0; for(const s of DB.smokes){ if(!s.deleted && dayKey(s.ts).slice(0,7)===mk) monthSpend+=s.cost; }
+  const cs = cravingStats(7);
+  const stats = [
+    [fmtDur(since), 'clean right now. Smoking resets this to zero.'],
+    [fmtINR(monthSpend), 'burnt this month already.'],
+    [fmtINR(perStick(suggestSource())), 'is what this one costs. Guaranteed −100% return.'],
+  ];
+  if(cs.total>0) stats.push([cs.beaten+' of '+cs.total, 'cravings beaten this week. This one is winnable too.']);
+  document.getElementById('sos-stats').innerHTML = stats.map(([v,k])=>
+    '<div class="sos-stat"><div class="v num">'+v+'</div><div class="k">'+k+'</div></div>').join('');
+  sosShowStage('stats');
+  document.getElementById('sos').classList.add('open');
+}
+function closeSOS(){
+  clearInterval(sos.timer); sos.timer=null;
+  document.getElementById('sos').classList.remove('open');
+}
+function sosBuildLines(){
+  const cards = DB.whyCards.filter(c=>!c.deleted).map(c=>'<em>“'+escapeHtml(c.text)+'”</em> — you wrote that on a clear day.');
+  const mix=[];
+  const n=Math.max(cards.length, SOS_LINES.length);
+  for(let i=0;i<n;i++){ if(cards[i%cards.length]&&cards.length) mix.push(cards[i%cards.length]); mix.push(SOS_LINES[i%SOS_LINES.length]); }
+  return cards.length?mix:SOS_LINES.slice();
+}
+function sosStartBreathing(){
+  sos.remaining=180; sos.elapsed=0; sos.lineIdx=0; sos.lines=sosBuildLines();
+  sosShowStage('breathe');
+  const circle=document.getElementById('breath-circle');
+  const phaseEl=document.getElementById('breath-phase');
+  const lineEl=document.getElementById('sos-line');
+  lineEl.innerHTML=sos.lines[0];
+  const applyPhase=()=>{
+    const p=Math.floor(sos.elapsed/4)%4; // 0 in · 1 hold · 2 out · 3 hold
+    phaseEl.textContent=['Breathe in','Hold','Breathe out','Hold'][p];
+    if(p===0) circle.classList.add('grow');
+    if(p===2) circle.classList.remove('grow');
+  };
+  applyPhase();
+  const timerEl=document.getElementById('sos-timer');
+  timerEl.textContent='3:00';
+  sos.timer=setInterval(()=>{
+    sos.elapsed++; sos.remaining--;
+    timerEl.textContent=Math.floor(sos.remaining/60)+':'+String(sos.remaining%60).padStart(2,'0');
+    if(sos.elapsed%4===0) applyPhase();
+    if(sos.elapsed%16===0){
+      sos.lineIdx=(sos.lineIdx+1)%sos.lines.length;
+      lineEl.style.opacity=0;
+      setTimeout(()=>{ lineEl.innerHTML=sos.lines[sos.lineIdx]; lineEl.style.opacity=1; },500);
+    }
+    if(sos.remaining<=0) sosWin();
+  },1000);
+}
+function sosWin(){
+  clearInterval(sos.timer); sos.timer=null;
+  addCraving('resisted', sos.elapsed);
+  const cs=cravingStats(7);
+  const last=lastSmoke();
+  document.getElementById('verdict-head').textContent='Still standing.';
+  document.getElementById('verdict-sub').innerHTML=
+    'Craving #'+cs.total+' this week — <b>'+cs.beaten+' beaten</b>. '+
+    (last?('Streak intact: <b>'+fmtDur(Date.now()-last.ts)+'</b>. '):'')+
+    fmtINR(perStick(suggestSource()))+' still in your pocket.';
+  sosShowStage('verdict');
+}
+function sosCaved(){
+  clearInterval(sos.timer); sos.timer=null;
+  addCraving('smoked', sos.elapsed);
+  closeSOS();
+  openLogSheet();
+}
+document.getElementById('tab-sos').addEventListener('click', openSOS);
+document.getElementById('sos-close').addEventListener('click', ()=>{
+  if(sos.stage==='breathe') addCraving('dismissed', sos.elapsed);
+  closeSOS();
+});
+document.getElementById('sos-caved').addEventListener('click', sosCaved);
+document.getElementById('sos-give').addEventListener('click', sosCaved);
+document.getElementById('sos-ride').addEventListener('click', sosStartBreathing);
+document.getElementById('sos-extend').addEventListener('click', ()=>{ sos.remaining+=120; });
+document.getElementById('sos-won').addEventListener('click', ()=>{ if(sos.elapsed>=10) sosWin(); else { toast('Give it at least a few breaths.'); } });
+document.getElementById('verdict-done').addEventListener('click', closeSOS);
+
+/* ============================================================
+   AGGREGATIONS (trends & money)
+   ============================================================ */
+function dailySeries(n, endOffset=0){ // last n day-keys ending today-endOffset
+  const out=[]; const end=todayKey();
+  for(let i=n-1;i>=0;i--){
+    const key=keyOffset(end, -(i+endOffset));
+    const st=dayStats(key);
+    out.push({key, ...st});
+  }
+  return out;
+}
+function completeDayCounts(n){ // last n COMPLETE days (excludes today)
+  return dailySeries(n,1).map(d=>d.count);
+}
+function hourHist(days){
+  const cut=Date.now()-days*86400e3, h=new Array(24).fill(0);
+  for(const s of activeSmokes()) if(s.ts>=cut) h[new Date(s.ts).getHours()]++;
+  return h;
+}
+function weekdayAvg(days){
+  const cut=keyOffset(todayKey(),-days);
+  const tot=new Array(7).fill(0), occ=new Array(7).fill(0);
+  for(let i=1;i<=days;i++){
+    const key=keyOffset(todayKey(),-i);
+    if(key<cut) break;
+    const [y,m,d]=key.split('-').map(Number);
+    const wd=(new Date(y,m-1,d).getDay()+6)%7; // 0=Mon
+    occ[wd]++; tot[wd]+=dayStats(key).count;
+  }
+  return tot.map((t,i)=>occ[i]?t/occ[i]:0);
+}
+function reasonBreakdown(days){
+  const cut=Date.now()-days*86400e3, m=new Map();
+  for(const s of activeSmokes()) if(s.ts>=cut){
+    const k=s.reason||'__none';
+    const e=m.get(k)||{count:0,spend:0}; e.count++; e.spend+=s.cost; m.set(k,e);
+  }
+  return [...m.entries()].map(([id,v])=>({
+    id, label: id==='__none' ? 'Unspecified' : ((S().reasons.find(r=>r.id===id)||{}).label||id), ...v
+  })).sort((a,b)=>b.count-a.count);
+}
+function rolling7(n){
+  const raw=dailySeries(n+6).map(d=>d.count);
+  const out=[];
+  for(let i=6;i<raw.length;i++) out.push(raw.slice(i-6,i+1).reduce((a,b)=>a+b,0)/7);
+  return out; // length n, ends today
+}
+function quantile(sorted,q){
+  if(!sorted.length) return 0;
+  const i=(sorted.length-1)*q, lo=Math.floor(i), hi=Math.ceil(i);
+  return sorted[lo]+(sorted[hi]-sorted[lo])*(i-lo);
+}
+function firstCigMedianMin(days){ // median clock-minutes of day's first cig
+  const per=new Map();
+  const cutKey=keyOffset(todayKey(),-days);
+  for(const s of activeSmokes()){
+    const k=dayKey(s.ts);
+    if(k<=cutKey||k===todayKey()) continue;
+    if(!per.has(k)||s.ts<per.get(k)) per.set(k,s.ts);
+  }
+  const mins=[...per.values()].map(ts=>{const d=new Date(ts);return d.getHours()*60+d.getMinutes();}).sort((a,b)=>a-b);
+  if(mins.length<4) return null;
+  return quantile(mins,.5);
+}
+function daysSinceFirstLog(){
+  const a=activeSmokes();
+  if(!a.length) return 0;
+  const first=dayKey(a[0].ts), today=todayKey();
+  const [y1,m1,d1]=first.split('-').map(Number), [y2,m2,d2]=today.split('-').map(Number);
+  return Math.round((new Date(y2,m2-1,d2)-new Date(y1,m1-1,d1))/86400e3)+1;
+}
+
+/* ============================================================
+   SVG CHARTS (hand-rolled, single hue per chart, hover tips)
+   ============================================================ */
+function ensureTip(box){
+  let t=box.querySelector('.ctip');
+  if(!t){ t=document.createElement('div'); t.className='ctip'; box.appendChild(t); }
+  return t;
+}
+function attachTips(box){
+  const tip=ensureTip(box);
+  let hideTimer=null;
+  box.querySelectorAll('.bar').forEach(el=>{
+    const show=()=>{
+      clearTimeout(hideTimer);
+      tip.innerHTML=el.dataset.tip;
+      const x=Math.min(Math.max(parseFloat(el.dataset.tx),46), box.clientWidth-46);
+      tip.style.left=x+'px'; tip.style.top=el.dataset.ty+'px';
+      tip.classList.add('show');
+    };
+    const hide=()=>{ hideTimer=setTimeout(()=>tip.classList.remove('show'),80); };
+    el.addEventListener('pointerenter',show);
+    el.addEventListener('pointerleave',hide);
+    el.addEventListener('click',e=>{e.stopPropagation();show();hideTimer=setTimeout(()=>tip.classList.remove('show'),1800);});
+  });
+}
+function roundTop(x,y,w,h,r){
+  r=Math.max(0,Math.min(r,w/2,h));
+  return `M${x} ${y+h}V${y+r}Q${x} ${y} ${x+r} ${y}H${x+w-r}Q${x+w} ${y} ${x+w} ${y+r}V${y+h}Z`;
+}
+function barChart(box,{values,labels,color,tipFmt,refValue,refLabel,height=150,fadeLast=false,tickEvery}){
+  const W=Math.max(box.clientWidth,240), H=height, padB=18, padT=12;
+  const n=values.length;
+  const max=Math.max(refValue||0,...values,1);
+  const gap=n>14?2:4, bw=(W-gap*(n-1))/n;
+  const yOf=v=>padT+(H-padT-padB)*(1-v/max);
+  let svg=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+  // recessive gridline at max
+  svg+=`<line x1="0" x2="${W}" y1="${padT}" y2="${padT}" stroke="rgba(255,255,255,.05)"/>`;
+  if(refValue){
+    const ry=yOf(refValue);
+    svg+=`<line x1="0" x2="${W}" y1="${ry}" y2="${ry}" stroke="rgba(255,255,255,.22)" stroke-dasharray="3 4"/>`;
+    if(refLabel) svg+=`<text x="${W-2}" y="${ry-4}" text-anchor="end" font-size="9" fill="#5f6b7c">${refLabel}</text>`;
+  }
+  values.forEach((v,i)=>{
+    const x=i*(bw+gap);
+    const h=Math.max(v>0?3:2,(H-padT-padB)*v/max);
+    const y=H-padB-h;
+    const fill=v>0?color:'rgba(255,255,255,.10)';
+    const op=(fadeLast&&i===n-1)?.45:1;
+    svg+=`<path d="${roundTop(x,y,bw,h,3)}" fill="${fill}" opacity="${op}"/>`;
+    // invisible fat hit target
+    svg+=`<rect class="bar" data-i="${i}" data-tip="${tipFmt(i)}" data-tx="${x+bw/2}" data-ty="${y}" x="${x-gap/2}" y="0" width="${bw+gap}" height="${H}" fill="transparent"/>`;
+  });
+  const step=tickEvery||(n<=7?1:7);
+  values.forEach((v,i)=>{
+    if(labels[i]!=null && (i%step===0||n<=7))
+      svg+=`<text x="${i*(bw+gap)+bw/2}" y="${H-4}" text-anchor="middle" font-size="9" fill="#5f6b7c">${labels[i]}</text>`;
+  });
+  svg+=`<text x="2" y="${padT-3}" font-size="9" fill="#5f6b7c">${max%1?max.toFixed(1):max}</text>`;
+  svg+='</svg>';
+  box.innerHTML=svg; attachTips(box);
+}
+function lineChart(box,{values,labels,color,refValue,refLabel,height=140,tipFmt,tickEvery}){
+  const W=Math.max(box.clientWidth,240), H=height, padB=18, padT=12;
+  const n=values.length;
+  const max=Math.max(refValue||0,...values,1);
+  const xOf=i=>n===1?W/2:(W-8)*i/(n-1)+4;
+  const yOf=v=>padT+(H-padT-padB)*(1-v/max);
+  let path='', area='';
+  values.forEach((v,i)=>{
+    const cmd=(i===0?'M':'L');
+    path+=`${cmd}${xOf(i).toFixed(1)} ${yOf(v).toFixed(1)}`;
+  });
+  area=path+`L${xOf(n-1).toFixed(1)} ${H-padB}L${xOf(0).toFixed(1)} ${H-padB}Z`;
+  let svg=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+  svg+=`<line x1="0" x2="${W}" y1="${padT}" y2="${padT}" stroke="rgba(255,255,255,.05)"/>`;
+  if(refValue){
+    const ry=yOf(refValue);
+    svg+=`<line x1="0" x2="${W}" y1="${ry}" y2="${ry}" stroke="rgba(255,255,255,.22)" stroke-dasharray="3 4"/>`;
+    if(refLabel) svg+=`<text x="${W-2}" y="${ry-4}" text-anchor="end" font-size="9" fill="#5f6b7c">${refLabel}</text>`;
+  }
+  svg+=`<path d="${area}" fill="${color}" fill-opacity=".10"/>`;
+  svg+=`<path d="${path}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  values.forEach((v,i)=>{
+    svg+=`<rect class="bar" data-tip="${tipFmt(i)}" data-tx="${xOf(i)}" data-ty="${yOf(v)-6}" x="${xOf(i)-W/n/2}" y="0" width="${W/n}" height="${H}" fill="transparent"/>`;
+  });
+  const step=tickEvery||7;
+  values.forEach((v,i)=>{
+    if(labels[i]!=null&&i%step===0&&xOf(i)>16&&xOf(i)<W-16)
+      svg+=`<text x="${xOf(i)}" y="${H-4}" text-anchor="middle" font-size="9" fill="#5f6b7c">${labels[i]}</text>`;
+  });
+  svg+='</svg>';
+  box.innerHTML=svg; attachTips(box);
+}
+
+/* ============================================================
+   TRENDS VIEW
+   ============================================================ */
+let trendsRange=7, trendsMetric='count';
+function dayLabel(key,short){
+  const [y,m,d]=key.split('-').map(Number);
+  const dt=new Date(y,m-1,d);
+  return short ? ['M','T','W','T','F','S','S'][(dt.getDay()+6)%7] : d+'/'+m;
+}
+function fmtMin(min){
+  const h=Math.floor(min/60)%24, m=Math.round(min%60);
+  const ap=h>=12?'pm':'am', hh=((h+11)%12)+1;
+  return hh+':'+String(m).padStart(2,'0')+ap;
+}
+function buildInsights(){
+  const out=[];
+  const A=activeSmokes();
+  const last7=completeDayCounts(7), prev7=dailySeries(7,8).map(d=>d.count);
+  const s7=last7.reduce((a,b)=>a+b,0), sp7=prev7.reduce((a,b)=>a+b,0);
+  if(trackedDays()>=10&&sp7>0){
+    const diff=Math.round((s7-sp7)/sp7*100);
+    if(Math.abs(diff)>=5)
+      out.push({c:diff<0?'var(--teal)':'var(--coral)',
+        h:`Last 7 days: <b>${s7} cigarettes</b> — ${Math.abs(diff)}% ${diff<0?'less':'more'} than the 7 before.`});
+  }
+  const hh=hourHist(14), tot=hh.reduce((a,b)=>a+b,0);
+  if(tot>=20){
+    let bi=0,bv=-1;
+    for(let i=0;i<23;i++){ const v=hh[i]+hh[i+1]; if(v>bv){bv=v;bi=i;} }
+    const share=Math.round(bv/tot*100);
+    if(share>=18) out.push({c:'var(--amber)',
+      h:`<b>${share}%</b> of your cigarettes land between <b>${fmtMin(bi*60)}–${fmtMin((bi+2)*60)}</b>. That window is the battlefield.`});
+  }
+  const fc=firstCigMedianMin(14);
+  if(fc!=null) out.push({c:'var(--amber)',
+    h:`Your typical first cigarette: <b>~${fmtMin(fc)}</b>. Pushing it later is the single strongest quit lever.`});
+  const cut14=Date.now()-14*86400e3;
+  const trades=A.filter(s=>s.ts>=cut14&&s.reason==='trading');
+  if(trades.length>=3){
+    const mh=trades.filter(s=>{const d=new Date(s.ts),m=d.getHours()*60+d.getMinutes();return m>=555&&m<=930;}).length;
+    out.push({c:'var(--blue)',
+      h:`<b>${trades.length} trading cigarettes</b> in 2 weeks${mh?` — ${Math.round(mh/trades.length*100)}% during market hours`:''}. The market moves; your lungs pay.`});
+  }
+  const wd=weekdayAvg(28);
+  const wk=(wd[5]+wd[6])/2, wkd=(wd[0]+wd[1]+wd[2]+wd[3]+wd[4])/5;
+  if(wkd>0&&trackedDays()>=10){
+    const diff=Math.round((wk-wkd)/wkd*100);
+    if(Math.abs(diff)>=15) out.push({c:'var(--amber)',
+      h:`Weekends run <b>${Math.abs(diff)}% ${diff>0?'heavier':'lighter'}</b> than weekdays.`});
+  }
+  const cs=cravingStats(7);
+  if(cs.total>0) out.push({c:'var(--teal)',
+    h:`Cravings faced this week: <b>${cs.total}</b>. Beaten: <b>${cs.beaten}</b>. Each win rewires the habit a little.`});
+  const cutM=Date.now()-30*86400e3;
+  const loose=A.filter(s=>s.ts>=cutM&&s.source==='loose').length;
+  const all30=A.filter(s=>s.ts>=cutM).length;
+  const prem=S().loosePrice-S().packPrice/S().packSize;
+  if(loose>=10&&prem>0) out.push({c:'var(--coral)',
+    h:`<b>${Math.round(loose/all30*100)}%</b> of the last 30 days' sticks were loose — <b>${fmtINR(loose*prem)}</b> paid above pack rate.`});
+  return out.slice(0,6);
+}
+/* ---- taper proposal ---- */
+function taperProposal(){
+  const st=S();
+  const now=Date.now();
+  if(st.cap){
+    const since=(now-st.cap.setAt)/86400e3;
+    const snoozeOk=!st.cap.snoozedAt||(now-st.cap.snoozedAt)/86400e3>=7;
+    if(since>=7&&snoozeOk&&st.cap.value>1){
+      const last7=completeDayCounts(7);
+      const met=last7.filter(c=>c<=st.cap.value).length;
+      if(met>=5) return {type:'stepdown', to:st.cap.value-1, met};
+    }
+    return null;
+  }
+  if(trackedDays()<14) return null;
+  if(st.taperSnoozedAt&&(now-st.taperSnoozedAt)/86400e3<3) return null;
+  const counts=completeDayCounts(21).filter(c=>c>0);
+  if(counts.length<10) return null;
+  const sorted=[...counts].sort((a,b)=>a-b);
+  const avg=counts.reduce((a,b)=>a+b,0)/counts.length;
+  const to=Math.max(1,Math.min(Math.round(quantile(sorted,.25)),Math.round(avg)-1));
+  if(to>=Math.round(avg)) return null;
+  return {type:'initial', to, avg:avg.toFixed(1)};
+}
+function renderTaper(){
+  const slot=document.getElementById('taper-slot');
+  const p=taperProposal();
+  if(!p){ slot.innerHTML=''; return; }
+  const msg = p.type==='initial'
+    ? `Two weeks of honest data in. You average <b>${p.avg}/day</b>, but your better days already hit <b>${p.to}</b>. Make ${p.to} the daily cap? No drama if you miss — the bar on Today just tells the truth.`
+    : `You held the cap on ${p.met} of the last 7 days. Ready to step down to <b>${p.to}/day</b>?`;
+  slot.innerHTML=`<div class="card taper"><h3>${p.type==='initial'?'Proposal: set a cap':'Proposal: step down'}</h3><p>${msg}</p>
+    <div class="btnrow"><button class="btn btn-ghost" id="taper-no">Not now</button>
+    <button class="btn" style="background:var(--teal);color:#07211d" id="taper-yes">Cap at ${p.to}/day</button></div></div>`;
+  document.getElementById('taper-yes').addEventListener('click',()=>{
+    S().cap={value:p.to,setAt:Date.now()}; touchS(); renderAll();
+    toast('Cap set: '+p.to+'/day. The Today bar now measures against it.');
+  });
+  document.getElementById('taper-no').addEventListener('click',()=>{
+    if(S().cap) S().cap.snoozedAt=Date.now(); else S().taperSnoozedAt=Date.now();
+    touchS(); renderTaper();
+  });
+}
+function renderTrends(){
+  renderTaper();
+  // segments
+  const rs=document.getElementById('range-seg');
+  rs.innerHTML='';
+  [[7,'7d'],[30,'30d']].forEach(([v,l])=>{
+    const b=document.createElement('button');
+    b.className=trendsRange===v?'sel':''; b.textContent=l;
+    b.addEventListener('click',()=>{trendsRange=v;renderTrends();});
+    rs.appendChild(b);
+  });
+  const ms=document.getElementById('metric-seg');
+  ms.innerHTML='';
+  [['count','Cigs'],['spend','₹']].forEach(([v,l])=>{
+    const b=document.createElement('button');
+    b.className=trendsMetric===v?'sel':''; b.textContent=l;
+    b.addEventListener('click',()=>{trendsMetric=v;renderTrends();});
+    ms.appendChild(b);
+  });
+  const days=dailySeries(trendsRange);
+  const isCount=trendsMetric==='count';
+  barChart(document.getElementById('chart-daily'),{
+    values:days.map(d=>isCount?d.count:d.spend),
+    labels:days.map(d=>dayLabel(d.key,trendsRange===7)),
+    color:isCount?'#f2a33c':'#f0524d',
+    refValue:isCount?(S().cap?S().cap.value:S().baselinePerDay):null,
+    refLabel:isCount?(S().cap?'cap '+S().cap.value:'baseline '+S().baselinePerDay):null,
+    tipFmt:i=>`${dayLabel(days[i].key,false)} · <b>${days[i].count}</b> cigs · <b>${fmtINR(days[i].spend)}</b>`,
+    fadeLast:true, height:150,
+  });
+  const roll=rolling7(30);
+  const rollDays=dailySeries(30);
+  if(trackedDays()>=7){
+    lineChart(document.getElementById('chart-rolling'),{
+      values:roll, labels:rollDays.map(d=>dayLabel(d.key,false)),
+      color:'#f2a33c', refValue:S().baselinePerDay, refLabel:'baseline '+S().baselinePerDay,
+      tipFmt:i=>`${dayLabel(rollDays[i].key,false)} · 7-day avg <b>${roll[i].toFixed(1)}</b>`,
+      height:140,
+    });
+    document.getElementById('rolling-note').textContent='Falling line = the habit shrinking. This is the one number to bend.';
+  } else {
+    document.getElementById('chart-rolling').innerHTML='<div class="empty">Shows after a week of data.</div>';
+    document.getElementById('rolling-note').textContent='';
+  }
+  const hh=hourHist(trendsRange);
+  barChart(document.getElementById('chart-hours'),{
+    values:hh, labels:hh.map((_,i)=>i===0?'12a':i===6?'6a':i===12?'12p':i===18?'6p':null),
+    color:'#f2a33c', height:110, tickEvery:1,
+    tipFmt:i=>`${fmtMin(i*60)}–${fmtMin(((i+1)%24)*60)} · <b>${hh[i]}</b>`,
+  });
+  const wd=weekdayAvg(28);
+  barChart(document.getElementById('chart-weekday'),{
+    values:wd, labels:['M','T','W','T','F','S','S'],
+    color:'#f2a33c', height:110,
+    tipFmt:i=>`${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]} · avg <b>${wd[i].toFixed(1)}</b>/day`,
+  });
+  const rb=reasonBreakdown(trendsRange);
+  const rmax=rb.length?rb[0].count:1;
+  document.getElementById('chart-reasons').innerHTML = rb.length
+    ? rb.map(r=>`<div class="hbar-row"><span class="name">${r.label}</span><span class="trackh"><span class="fillh" style="width:${Math.max(3,r.count/rmax*100)}%"></span></span><span class="valh num">${r.count} · ${fmtINR(r.spend)}</span></div>`).join('')
+    : '<div class="empty">Tag reasons while logging and this fills up.</div>';
+  const ins=buildInsights();
+  document.getElementById('insights').innerHTML = ins.length
+    ? ins.map(i=>`<div class="insight"><span class="dot" style="background:${i.c}"></span><span>${i.h}</span></div>`).join('')
+    : '<div class="empty">A few more days of logging and patterns start talking.</div>';
+}
+
+/* ============================================================
+   MONEY VIEW
+   ============================================================ */
+function fmtBig(n){
+  if(n>=1e7) return '₹'+(n/1e7).toFixed(1).replace(/\.0( |$)/,'$1')+' crore';
+  if(n>=1e5) return '₹'+(n/1e5).toFixed(1).replace(/\.0( |$)/,'$1')+' lakh';
+  return fmtINR(n);
+}
+function renderMoney(){
+  const A=activeSmokes();
+  const mk=todayKey().slice(0,7);
+  let mSpend=0,mCount=0,tSpend=0,tCount=0,mLoose=0;
+  const cut30=Date.now()-30*86400e3; let s30=0;
+  for(const s of A){
+    tSpend+=s.cost; tCount++;
+    if(dayKey(s.ts).slice(0,7)===mk){ mSpend+=s.cost; mCount++; if(s.source==='loose') mLoose++; }
+    if(s.ts>=cut30) s30+=s.cost;
+  }
+  const monthly=trackedDays()>=30?s30:(daysSinceFirstLog()>0?tSpend/daysSinceFirstLog()*30:0);
+  document.getElementById('money-cards').innerHTML=`
+    <div class="mcard"><div class="v coral num">${fmtINR(mSpend)}</div><div class="k">burnt this month · ${mCount} cigs</div></div>
+    <div class="mcard"><div class="v coral num">${fmtINR(tSpend)}</div><div class="k">since tracking began · ${tCount} cigs</div></div>
+    <div class="mcard"><div class="v num" style="color:var(--ink)">${fmtINR(monthly)}</div><div class="k">monthly run-rate</div></div>
+    <div class="mcard"><div class="v num" style="color:var(--ink)">${fmtINR(monthly*12)}</div><div class="k">a year at this pace</div></div>`;
+  // SIP
+  const r=0.12/12,n=120,factor=((Math.pow(1+r,n)-1)/r)*(1+r);
+  document.getElementById('money-sip').innerHTML = monthly>0
+    ? `A <b>${fmtINR(monthly)}/month</b> SIP at 12% for 10 years compounds to <b>${fmtBig(monthly*factor)}</b>.<br><span style="color:var(--ink-3);font-size:.8rem">Same cash, opposite direction. One burns, one builds.</span>`
+    : '<div class="empty">Numbers appear once spends are logged.</div>';
+  // trader view
+  document.getElementById('money-trade').innerHTML = mCount>0
+    ? `This month you took <b>${mCount} trades</b> with a guaranteed <b>−100% return</b> each. Total realised loss: <b>${fmtINR(mSpend)}</b>. No stop-loss exists for this instrument except not entering.`
+    : '<div class="empty">No trades taken this month. Flat is a position.</div>';
+  // loose premium
+  const prem=S().loosePrice-S().packPrice/S().packSize;
+  const premStr='₹'+(prem%1?prem.toFixed(2):prem);
+  document.getElementById('money-premium').innerHTML = (mLoose>0&&prem>0)
+    ? `Every loose stick costs <b>${premStr} more</b> than pack rate (₹${S().loosePrice} vs ₹${(S().packPrice/S().packSize).toFixed(2).replace(/\.?0+$/,'')}). This month: ${mLoose} loose stick${mLoose>1?'s':''} → <b>${fmtINR(mLoose*prem)}</b> paid above pack rate.`
+    : '<div class="empty">No loose sticks this month.</div>';
+  // vs baseline
+  const expected=S().baselinePerDay*daysSinceFirstLog();
+  const delta=expected-tCount;
+  const blended=tCount>0?tSpend/tCount:S().loosePrice;
+  document.getElementById('money-baseline').innerHTML = daysSinceFirstLog()>=7
+    ? (delta>=0
+      ? `Against your ${S().baselinePerDay}/day baseline you've skipped <b>${Math.round(delta)} cigarettes</b> — <b style="color:var(--teal)">${fmtINR(delta*blended)} not burnt</b>. That's real money still in your pocket.`
+      : `You're running <b style="color:var(--coral)">${Math.round(-delta)} cigarettes above</b> your ${S().baselinePerDay}/day baseline since tracking began — <b>${fmtINR(-delta*blended)}</b> extra. The mirror doesn't blink.`)
+    : '<div class="empty">Baseline comparison unlocks after a week of tracking.</div>';
+}
+
+/* ============================================================
+   HEALTH VIEW
+   ============================================================ */
+const HEALTH_MILESTONES = [
+  {ms:20*60e3,          name:'Heart rate & blood pressure drop back', short:'20 min'},
+  {ms:12*3600e3,        name:'Carbon monoxide in blood back to normal', short:'12 hrs'},
+  {ms:48*3600e3,        name:'Taste & smell begin to return', short:'48 hrs'},
+  {ms:72*3600e3,        name:'Breathing easier — airways relaxing', short:'72 hrs'},
+  {ms:14*86400e3,       name:'Circulation & lung function improving', short:'2–12 wks'},
+  {ms:30*86400e3,       name:'Cilia recovering — cough & breathlessness fading', short:'1–9 mo'},
+  {ms:365*86400e3,      name:'Heart-disease risk halved', short:'1 year'},
+  {ms:5*365*86400e3,    name:'Stroke risk approaching non-smoker levels', short:'5–15 yrs'},
+  {ms:10*365*86400e3,   name:'Lung-cancer death risk halved', short:'10 yrs'},
+  {ms:15*365*86400e3,   name:'Heart-disease risk same as a never-smoker', short:'15 yrs'},
+];
+function renderHealth(){
+  const A=activeSmokes();
+  const total=A.length, spend=A.reduce((a,s)=>a+s.cost,0);
+  const lifeMin=total*17, lifeH=Math.round(lifeMin/60);
+  const lifeStr = lifeH>=24 ? Math.floor(lifeH/24)+'d '+(lifeH%24)+'h' : lifeH+'h '+(lifeMin%60)+'m';
+  document.getElementById('health-damage').innerHTML=`
+    <div><div class="lbl">Cigarettes tracked</div><div class="v num" style="font-size:1.45rem;font-weight:700;color:var(--amber)">${total}</div></div>
+    <div><div class="lbl">Est. life traded</div><div class="v num" style="font-size:1.45rem;font-weight:700;color:var(--coral)">≈ ${lifeStr}</div></div>
+    <div><div class="lbl">Money burnt</div><div class="v num" style="font-size:1.45rem;font-weight:700;color:var(--coral)">${fmtINR(spend)}</div></div>`;
+  const last=lastSmoke();
+  const since=last?Date.now()-last.ts:0;
+  document.getElementById('health-since').textContent = last?fmtDur(since):'—';
+  let liveSet=false;
+  document.getElementById('health-timeline').innerHTML = HEALTH_MILESTONES.map(m=>{
+    const pct=Math.min(100, since/m.ms*100);
+    const done=pct>=100;
+    const live=!done&&!liveSet&&(liveSet=true);
+    const ico = done?'✓':(live?Math.floor(pct)+'%':'');
+    const eta = done?'done':(live?('in '+fmtDur(m.ms-since)):m.short);
+    return `<div class="tl-row">
+      <span class="tl-ico ${done?'done':live?'live':''}" style="${live?'font-size:.6rem':''}">${ico||'·'}</span>
+      <span class="tl-main"><span class="tl-name">${m.name}</span>
+      <span class="tl-track"><span class="tl-fill" style="width:${pct}%"></span></span></span>
+      <span class="tl-eta ${done?'done':''}">${eta}</span></div>`;
+  }).join('');
+}
+
+/* resize → re-render charts */
+let rszT=null;
+window.addEventListener('resize',()=>{ clearTimeout(rszT); rszT=setTimeout(()=>renderAll(),160); });
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function renderHeader(){
+  document.getElementById('hdr-date').textContent =
+    new Date().toLocaleDateString('en-IN',{weekday:'short', day:'numeric', month:'short'});
+}
+function renderStreak(){
+  const last = lastSmoke();
+  const el = document.getElementById('streak-clock');
+  const sub = document.getElementById('streak-sub');
+  if(!last){
+    el.textContent = '—';
+    sub.textContent = 'No cigarettes logged yet. The clock starts after the first honest log.';
+    return;
+  }
+  el.textContent = fmtDur(Date.now()-last.ts);
+  const lg = longestGap();
+  const cs = cravingStats(7);
+  let s = 'Longest gap: <b>'+fmtDur(lg)+'</b>';
+  if(cs.total>0) s += ' · Cravings beaten this week: <b>'+cs.beaten+'/'+cs.total+'</b>';
+  sub.innerHTML = s;
+}
+function renderToday(){
+  const tk = todayKey();
+  const {count, spend} = dayStats(tk);
+  const y = dayStats(keyOffset(tk,-1));
+  document.getElementById('today-count').textContent = count;
+  document.getElementById('today-spend').textContent = fmtINR(spend);
+  document.getElementById('yesterday-line').textContent = y.count ? (y.count+' · '+fmtINR(y.spend)) : '0';
+  // baseline / cap bar
+  const cap = S().cap ? S().cap.value : null;
+  const target = cap ?? S().baselinePerDay;
+  const fill = Math.min(count, target)/target*100;
+  const over = Math.max(0, count-target)/target*100;
+  document.getElementById('base-fill').style.width = fill+'%';
+  document.getElementById('base-over').style.width = Math.min(over, 100-fill)+'%';
+  document.getElementById('base-label').textContent = cap ? 'vs your cap ('+cap+'/day)' : 'vs your baseline ('+S().baselinePerDay+'/day)';
+  const bc = document.getElementById('base-count');
+  bc.textContent = count+' / '+target;
+  bc.style.color = count>target ? 'var(--coral)' : 'var(--ink-3)';
+  // list
+  const list = document.getElementById('today-list');
+  const todays = activeSmokes().filter(s=>dayKey(s.ts)===tk).reverse();
+  document.getElementById('today-empty').style.display = todays.length?'none':'block';
+  list.innerHTML='';
+  todays.forEach(s=>{
+    const li=document.createElement('li');
+    const rl = s.reason ? (S().reasons.find(r=>r.id===s.reason)||{}).label||s.reason : '';
+    li.innerHTML = '<span class="src-dot src-'+s.source+'"></span>'+
+      '<span class="log-time num">'+fmtClock(s.ts)+'</span>'+
+      '<span class="log-main">'+(s.source==='loose'?'Loose':'Pack')+(rl?' <span class="why">· '+rl+'</span>':'')+
+      (s.note?' <span class="why">· '+escapeHtml(s.note)+'</span>':'')+'</span>'+
+      '<span class="log-cost num">'+fmtINR(s.cost)+'</span>';
+    const x=document.createElement('button');
+    x.className='log-x'; x.textContent='✕'; x.setAttribute('aria-label','Remove');
+    x.addEventListener('click',()=>{ removeSmoke(s.id); toast('Removed','Undo',()=>restoreSmoke(s.id)); });
+    li.appendChild(x);
+    list.appendChild(li);
+  });
+}
+function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+function renderAll(){
+  renderHeader();
+  renderStreak();
+  if(currentView==='today') renderToday();
+  // trends/money/health render fns attach in later build steps
+  if(window.renderTrends && currentView==='trends') renderTrends();
+  if(window.renderMoney && currentView==='money') renderMoney();
+  if(window.renderHealth && currentView==='health') renderHealth();
+}
+
+/* ---------- boot ---------- */
+if(IS_DEMO){
+  document.getElementById('demobar').classList.add('show');
+  document.getElementById('demo-exit').addEventListener('click',()=>{ location.search=''; });
+  seedDemo();
+}
+/* ============================================================
+   SYNC — Firebase Firestore. Inert until FIREBASE_CONFIG is set.
+   Data: users/{uid}/records/{id} ({kind:'smoke'|'craving'|'whycard'})
+         users/{uid}/meta/settings
+   Merge rule everywhere: same id → newer updatedAt wins (incl. tombstones).
+   ============================================================ */
+// Public-by-design identifiers — security lives in Firestore rules, not here (see firebase-setup.md)
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBsB-3Aqz8wqQS8AKP-VX0JBEXl8Vr68Jo",
+  authDomain: "shwaas-544e0.firebaseapp.com",
+  projectId: "shwaas-544e0",
+  storageBucket: "shwaas-544e0.firebasestorage.app",
+  messagingSenderId: "1063143681820",
+  appId: "1:1063143681820:web:a28621658485a6209294d9"
+};
+
+window.Sync = (function(){
+  const KINDS = {smoke:'smokes', craving:'cravings', whycard:'whyCards'};
+  const MARK_KEY = LS_KEY + '.pushmark';
+  let F=null, auth=null, db=null, user=null, pushTimer=null, applyingRemote=false, lastSyncAt=null, unsubs=[];
+
+  function slotHtml(){
+    if(!FIREBASE_CONFIG) return '<p style="font-size:.85rem;color:var(--ink-3)">Cross-device sync (phone ↔ laptop) wires up in the Firebase step — coming next. Until then, export/import moves data.</p>';
+    if(!user) return '<button class="btn btn-ghost" id="btn-signin">Turn on sync — sign in with Google</button><p style="font-size:.75rem;color:var(--ink-3);margin-top:8px">One sign-in per device. Your data stays locked to your Google account.</p>';
+    return `<p style="font-size:.85rem;color:var(--ink-2)">Sync on · <b>${escapeHtml(user.email||'')}</b>${lastSyncAt?' · last '+new Date(lastSyncAt).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}):''}</p>
+      <button class="btn btn-ghost" id="btn-signout" style="margin-top:8px">Sign out on this device</button>`;
+  }
+  function renderSlot(){
+    const el=document.getElementById('sync-slot');
+    if(!el) return;
+    el.innerHTML=slotHtml();
+    const si=document.getElementById('btn-signin');
+    if(si) si.addEventListener('click',signIn);
+    const so=document.getElementById('btn-signout');
+    if(so) so.addEventListener('click',async()=>{ await F.signOut(auth); toast('Signed out — data stays on this device'); });
+  }
+  async function boot(){
+    if(!FIREBASE_CONFIG) return;
+    try{
+      const V='12.1.0';
+      const [appM,authM,fsM]=await Promise.all([
+        import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
+        import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`),
+        import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`),
+      ]);
+      F={...appM,...authM,...fsM};
+      const app=F.initializeApp(FIREBASE_CONFIG);
+      auth=F.getAuth(app);
+      db=F.initializeFirestore(app,{localCache:F.persistentLocalCache()});
+      F.getRedirectResult(auth).catch(()=>{});
+      F.onAuthStateChanged(auth,u=>{
+        user=u; renderSlot();
+        unsubs.forEach(fn=>fn()); unsubs=[];
+        if(u) startSync();
+      });
+    }catch(e){ console.warn('sync boot failed:',e); }
+  }
+  function signIn(){
+    const provider=new F.GoogleAuthProvider();
+    const standalone=matchMedia('(display-mode: standalone)').matches;
+    const mobile=/Android|iPhone/i.test(navigator.userAgent);
+    (standalone||mobile ? F.signInWithRedirect(auth,provider) : F.signInWithPopup(auth,provider))
+      .catch(e=>toast('Sign-in failed: '+e.code));
+  }
+  function mergeRecord(kind, rec){
+    const arr=DB[KINDS[kind]||''] ; if(!arr||!rec||!rec.id) return false;
+    const cur=arr.find(r=>r.id===rec.id);
+    const {kind:_k, ...clean}=rec;
+    if(!cur){ arr.push(clean); return true; }
+    if((rec.updatedAt||0)>(cur.updatedAt||0)){ Object.assign(cur,clean); return true; }
+    return false;
+  }
+  async function pushAll(){
+    if(!user) return;
+    const mark=+localStorage.getItem(MARK_KEY)||0;
+    const dirty=[];
+    for(const [kind,arr] of Object.entries({smoke:DB.smokes, craving:DB.cravings, whycard:DB.whyCards}))
+      for(const r of arr) if((r.updatedAt||0)>mark) dirty.push([kind,r]);
+    try{
+      for(let i=0;i<dirty.length;i+=400){
+        const batch=F.writeBatch(db);
+        for(const [kind,r] of dirty.slice(i,i+400))
+          batch.set(F.doc(db,'users',user.uid,'records',r.id), {...r,kind}, {merge:true});
+        await batch.commit();
+      }
+      if((S().updatedAt||0)>mark)
+        await F.setDoc(F.doc(db,'users',user.uid,'meta','settings'), S(), {merge:false});
+      localStorage.setItem(MARK_KEY, String(Date.now()));
+      lastSyncAt=Date.now(); renderSlot();
+    }catch(e){ console.warn('push failed:',e); }
+  }
+  function startSync(){
+    pushAll();
+    unsubs.push(F.onSnapshot(F.collection(db,'users',user.uid,'records'), snap=>{
+      applyingRemote=true;
+      let changed=false;
+      snap.docChanges().forEach(ch=>{ if(mergeRecord(ch.doc.data().kind, ch.doc.data())) changed=true; });
+      if(changed){ save(); renderAll(); }
+      lastSyncAt=Date.now();
+      applyingRemote=false;
+    }, e=>console.warn('records listener:',e)));
+    unsubs.push(F.onSnapshot(F.doc(db,'users',user.uid,'meta','settings'), snap=>{
+      const inc=snap.data();
+      if(inc && (inc.updatedAt||0)>(S().updatedAt||0)){
+        applyingRemote=true;
+        DB.settings={...S(),...inc};
+        save(); renderAll();
+        applyingRemote=false;
+      }
+    }, e=>console.warn('settings listener:',e)));
+  }
+  function onLocalChange(){
+    if(!user||applyingRemote) return;
+    clearTimeout(pushTimer); pushTimer=setTimeout(pushAll, 900);
+  }
+  return {boot, onLocalChange, renderSlot};
+})();
+Sync.boot();
+
+renderAll();
+let __tick=0;
+setInterval(()=>{ renderStreak(); if(++__tick%5===0 && currentView==='health') renderHealth(); }, 1000);
+// midnight-ish refresh so "today" rolls over while open
+setInterval(()=>{ renderAll(); }, 60e3);
+</script>
+</body>
+</html>
