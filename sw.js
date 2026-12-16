@@ -1,9 +1,20 @@
-/* Shwaas service worker — offline-first, stale-while-revalidate */
-const CACHE = 'shwaas-v3'; // Sangam
-const CORE = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
+/* Shwaas service worker
+   - Pages (navigations / index.html): network-first, cache fallback, so a new
+     GitHub Pages deploy reaches the phone on the next launch instead of hiding
+     behind a stale cached copy.
+   - Everything else (icons, manifest, Firebase SDK): stale-while-revalidate.
+   Bump CACHE on every release; activate deletes every other cache. */
+const CACHE = 'shwaas-v4'; // app v2 (v1 used shwaas-v2, v1.1 Sangam used shwaas-v3)
+const CORE = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
+const NETWORK_TIMEOUT_MS = 4000; // slow network: fall back to the cached page after this
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  // cache:'reload' skips the browser HTTP cache so the new version's files are stored, not old ones
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', e => {
@@ -14,28 +25,80 @@ self.addEventListener('activate', e => {
   );
 });
 
-// Cacheable: same-origin + the Firebase SDK CDN (added at sync step)
+// Cacheable: same-origin + the Firebase SDK CDN. Firebase API calls
+// (firestore.googleapis.com etc.) are other hosts and never touched.
 function cacheable(url) {
   const u = new URL(url);
   return u.origin === self.location.origin || u.hostname === 'www.gstatic.com';
 }
 
+function isPage(req) {
+  if (req.mode === 'navigate' || req.destination === 'document') return true;
+  const u = new URL(req.url);
+  return u.origin === self.location.origin && u.pathname.endsWith('/index.html');
+}
+
+function okToCache(res) {
+  return res && res.status === 200 && (res.type === 'basic' || res.type === 'cors');
+}
+
+// A navigation can't be answered with a redirected response (browsers reject it), so copy it clean
+function unredirect(res) {
+  if (!res.redirected) return res;
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+
+async function networkFirst(e) {
+  const req = e.request;
+  const cache = await caches.open(CACHE);
+  const fallback = async () =>
+    (await cache.match(req.url)) ||
+    (await cache.match(req.url, { ignoreSearch: true })) || // e.g. /?demo=1 while offline
+    (await cache.match('./index.html')) ||
+    (await cache.match('./'));
+
+  // no-cache = always revalidate with the server (cheap 304 when unchanged), never a stale HTTP copy
+  const network = fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
+    .then(async res => {
+      if (okToCache(res)) { await cache.put(req.url, res.clone()); return unredirect(res); }
+      return (await fallback()) || res; // server error mid-deploy: prefer the last good copy
+    });
+  e.waitUntil(network.catch(() => {})); // let a slow fetch finish refreshing the cache in the background
+
+  let timer;
+  const slow = new Promise(resolve => {
+    timer = setTimeout(async () => resolve(await fallback()), NETWORK_TIMEOUT_MS);
+  });
+  try {
+    // whichever comes first: the fresh page, or (after the timeout) a cached copy if one exists
+    return await Promise.race([network, slow.then(c => c || network)]);
+  } catch (err) {
+    const cached = await fallback(); // offline
+    if (cached) return cached;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function staleWhileRevalidate(e) {
+  return caches.match(e.request).then(cached => {
+    const fresh = fetch(e.request)
+      .then(res => {
+        if (okToCache(res)) {
+          const clone = res.clone();
+          caches.open(CACHE).then(c => c.put(e.request, clone));
+        }
+        return res;
+      })
+      .catch(() => cached);
+    if (cached) e.waitUntil(fresh.catch(() => {}));
+    return cached || fresh;
+  });
+}
+
 self.addEventListener('fetch', e => {
-  // cacheable() = same-origin + gstatic SDK files only; Firebase API calls
-  // (firestore.googleapis.com etc.) are different hosts and never cached.
   if (e.request.method !== 'GET' || !cacheable(e.request.url)) return;
-  e.respondWith(
-    caches.match(e.request).then(cached => {
-      const fresh = fetch(e.request)
-        .then(res => {
-          if (res && res.status === 200 && (res.type === 'basic' || res.type === 'cors')) {
-            const clone = res.clone();
-            caches.open(CACHE).then(c => c.put(e.request, clone));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || fresh;
-    })
-  );
+  if (isPage(e.request)) e.respondWith(networkFirst(e));
+  else e.respondWith(staleWhileRevalidate(e));
 });
