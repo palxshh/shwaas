@@ -9,7 +9,7 @@
      stale-while-revalidate. The stylesheet <link> carries crossorigin, so it is a
      CORS response the cache can keep (an opaque one would be skipped).
    Bump CACHE on every release; activate deletes every other cache. */
-const CACHE = 'shwaas-v8'; // v2.5 icon under new file names (v1 shwaas-v2, v1.1 shwaas-v3, v2 shwaas-v4, v2.5 shwaas-v5/v6)
+const CACHE = 'shwaas-v9'; // v2.5 icon under new file names (v1 shwaas-v2, v1.1 shwaas-v3, v2 shwaas-v4, v2.5 shwaas-v5/v6)
 // v8: manifest.json network-first (a stale manifest made a fresh install pick up the old icon);
 //     lookups read only this version's cache; leftover old caches are purged on page loads
 // Icon files carry a version in the name: browsers and Android cache icons by URL, so a new icon needs a new file name.

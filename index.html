@@ -425,6 +425,10 @@ nav.tabbar{
 }
 .sheet h2{font-family:var(--font-disp);font-size:1.5rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
 .sheet .sec{margin-bottom:15px}
+.ob-restore{border:var(--bw) solid var(--blue);padding:10px 12px;margin-bottom:14px}
+.ob-restore p{font-family:var(--font-mono);font-size:.72rem;color:var(--ink-2);line-height:1.45;margin-bottom:9px}
+.ob-restore .ob-or{margin:9px 0 0;color:var(--ink-3)}
+.day1-note{font-family:var(--font-mono);font-size:.7rem;color:var(--ink-2);line-height:1.5}
 .lbl{font-family:var(--font-mono);font-size:.64rem;font-weight:700;color:var(--ink-3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:7px}
 
 .quicklog{
@@ -1260,6 +1264,15 @@ details.adv .body p{margin-bottom:8px}
   </div>
 
   <div class="sec">
+    <div class="lbl">Day 1 (what counts)</div>
+    <p class="day1-note" id="day1-note"></p>
+    <div class="btnrow" style="margin-top:8px">
+      <input type="datetime-local" class="txt" id="set-day1" style="flex:1;min-width:0" aria-label="Day 1 date and time">
+      <button class="btn btn-ghost" id="btn-day1" style="width:74px;padding:9px;font-size:.9rem;flex:none">SET</button>
+    </div>
+  </div>
+
+  <div class="sec">
     <div class="lbl">Data &amp; Fresh Start</div>
     <div class="btnrow">
       <button class="btn btn-ghost" id="btn-export" style="font-size:.95rem;padding:10px">DOWNLOAD JSON</button>
@@ -1284,6 +1297,11 @@ details.adv .body p{margin-bottom:8px}
 
     <!-- Step 1 -->
     <div class="sos-stage on" id="ob-step-1">
+      <div class="ob-restore" id="ob-restore" style="display:none">
+        <p>ALREADY USE SHWAAS ON ANOTHER DEVICE? SIGN IN AND YOUR LOGS, DAY 1 AND SETTINGS COME BACK. SETUP IS SKIPPED.</p>
+        <button class="btn btn-blue" id="ob-signin">SIGN IN TO RESTORE</button>
+        <p class="ob-or">NEW HERE? SET UP BELOW.</p>
+      </div>
       <p class="mono" style="font-size:.78rem;color:var(--ink-2);margin-bottom:14px">STEP 01 // SELECT YOUR OPERATING PROTOCOL. YOU CAN SWITCH ANYTIME.</p>
       <div class="mode-grid" id="ob-modes"></div>
       <div class="frame" style="margin-top:12px">
@@ -1533,7 +1551,7 @@ function freshStore(){
       mode:'taper', nrtEnabled:true, nrtCost:12, minGapMin:45,
       homePack:false, homePackFreeSince:t,
       goalName:'JDM Seiko / NIFTYBEES', goalAmount:25000,
-      shield:null, rehookUntil:0, resetAt:0, onboarded:false,
+      shield:null, rehookUntil:0, resetAt:0, resetSetAt:0, onboarded:false,
     },
     smokes:[], cravings:[], whyCards:[], nrtLogs:[], checkins:[],
   };
@@ -1595,8 +1613,25 @@ function fmtMin(min){
   return pad2(h)+':'+pad2(m);
 }
 
-/* ---------- queries (respecting resetAt) ---------- */
-const isAfterReset = rec => !rec.deleted && (!S().resetAt || (rec.ts||rec.createdAt||0) >= S().resetAt);
+/* ---------- queries (respecting Day 1 = resetAt) ---------- */
+// An entry counts if its time is on/after Day 1 OR it was logged after Day 1, so a backdated entry is never hidden.
+const isAfterReset = rec => !rec.deleted && (!S().resetAt || (rec.ts||rec.createdAt||0) >= S().resetAt || (rec.createdAt||0) >= S().resetAt);
+
+/* ---------- Day 1 merge rule ----------
+   resetSetAt = when Day 1 was set on purpose (Fresh Start, the Day 1 field, a settings restore).
+   0 = provisional (first-run setup on a fresh device). When two copies of settings meet, the newer
+   deliberate Day 1 wins; between provisional ones the earlier wins, so a sync never hides more. */
+function day1Winner(a, b){
+  const sa=a.resetSetAt||0, sb=b.resetSetAt||0;
+  if(sa!==sb) return sa>sb ? a : b;
+  const ra=a.resetAt||0, rb=b.resetAt||0;
+  if(!ra) return b; if(!rb) return a;
+  return ra<=rb ? a : b;
+}
+function mergeSettings(local, inc){
+  const w=day1Winner(local, inc);
+  return {...local, ...inc, resetAt:w.resetAt||0, resetSetAt:w.resetSetAt||0};
+}
 const activeSmokes = () => DB.smokes.filter(isAfterReset).sort((a,b)=>a.ts-b.ts);
 const activeNrts = () => DB.nrtLogs.filter(isAfterReset).sort((a,b)=>a.ts-b.ts);
 const activeCravings = () => DB.cravings.filter(isAfterReset).sort((a,b)=>a.ts-b.ts);
@@ -1706,7 +1741,7 @@ function executeFreshReset(keepSettings=true){
   for(const arr of [DB.smokes, DB.cravings, DB.nrtLogs, DB.checkins]){
     for(const r of arr) if(!r.deleted){ r.deleted=true; r.updatedAt=t; }
   }
-  S().resetAt = t; S().homePack = false; S().homePackFreeSince = t;
+  S().resetAt = t; S().resetSetAt = t; S().homePack = false; S().homePackFreeSince = t;
   S().shield = null; S().rehookUntil = 0; S().onboarded = false;
   if(!keepSettings){ S().cap={value:9, setAt:t}; S().mode='taper'; }
   S().updatedAt = t; save(); openOnboarding(); renderAll();
@@ -1880,7 +1915,11 @@ document.getElementById('ob-finish').addEventListener('click',()=>{
   S().goalName=document.getElementById('ob-goal').value.trim()||'JDM Seiko / NIFTYBEES';
   S().goalAmount=Math.max(500,Math.round(num('ob-goalamt',25000)));
   S().onboarded=true;
-  if(!S().resetAt) S().resetAt=t;
+  if(!S().resetAt){
+    // Upgrading with history here = a deliberate clean Day 1. On a fresh device it is provisional,
+    // so signing in later keeps the account's Day 1 instead of hiding its entries.
+    S().resetAt=t; S().resetSetAt=DB.smokes.some(r=>!r.deleted) ? t : 0;
+  }
   if(!S().homePackFreeSince) S().homePackFreeSince=t;
   const custom=document.getElementById('ob-why-custom').value.trim();
   const chosen=[...obState.whys, ...(custom?[custom]:[])];
@@ -2287,8 +2326,32 @@ function renderSettingsSheet(){
   document.getElementById('set-nrt-toggle').classList.toggle('on', setNrtTmp);
   renderSettingsExtras();
 }
+const toLocalInput = ts => { const d=new Date(ts); return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+'T'+pad2(d.getHours())+':'+pad2(d.getMinutes()); };
+function fmtStamp(ts){ const d=new Date(ts); return d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'}).toUpperCase()+' '+fmt24(ts); }
+const hiddenBeforeDay1 = () => [...DB.smokes, ...DB.nrtLogs, ...DB.cravings].filter(r=>!r.deleted && !isAfterReset(r)).sort((a,b)=>b.ts-a.ts);
+function renderDay1(){
+  const note=document.getElementById('day1-note'); if(!note) return;
+  const r=S().resetAt, hid=hiddenBeforeDay1(), smk=hid.filter(x=>DB.smokes.includes(x));
+  if(!r) note.textContent='NO DAY 1 SET · NOTHING IS HIDDEN.';
+  else if(!hid.length) note.innerHTML=`DAY 1 · <b>${fmtStamp(r)}</b>. NOTHING BEFORE IT IS HIDDEN.`;
+  else note.innerHTML=`DAY 1 · <b>${fmtStamp(r)}</b>. ${hid.length} ${hid.length===1?'ENTRY BEFORE IT IS':'ENTRIES BEFORE IT ARE'} HIDDEN`
+    + (smk.length?` · LATEST HIDDEN SMOKES: ${smk.slice(0,3).map(x=>fmtStamp(x.ts)).join(', ')}`:'') + '. MOVE DAY 1 EARLIER TO COUNT THEM.';
+  const inp=document.getElementById('set-day1');
+  if(document.activeElement!==inp) inp.value = r ? toLocalInput(r) : '';
+}
+document.getElementById('btn-day1').addEventListener('click',()=>{
+  const v=document.getElementById('set-day1').value, ts=v?new Date(v).getTime():NaN;
+  if(!isFinite(ts)){ toast('PICK A DATE AND TIME'); return; }
+  if(ts>Date.now()){ toast("DAY 1 CAN'T BE IN THE FUTURE"); return; }
+  const prev=S().resetAt, before=hiddenBeforeDay1().length;
+  S().resetAt=ts; S().resetSetAt=Date.now(); touchS(); renderAll(); renderDay1();   // deliberate: wins on every device
+  const diff=before-hiddenBeforeDay1().length;
+  toast(diff>0?`DAY 1 MOVED · ${diff} BACK IN VIEW`:diff<0?`DAY 1 MOVED · ${-diff} NOW HIDDEN`:'DAY 1 MOVED', 'UNDO',
+    ()=>{ S().resetAt=prev; S().resetSetAt=Date.now(); touchS(); renderAll(); renderDay1(); }, 7000);
+});
 function renderSettingsExtras(){
   if(window.Sync) Sync.renderSlot();
+  renderDay1();
   const wl=document.getElementById('whycard-list');
   const cards=DB.whyCards.filter(c=>!c.deleted);
   wl.innerHTML=cards.length?'':'<div class="blotter-empty" style="padding:4px 0">NO WHY-CARDS YET.</div>';
@@ -2383,7 +2446,7 @@ function mergeData(payload){
     }
   }
   const inSet=payload.data.settings;
-  if(inSet && (inSet.updatedAt||0)>(S().updatedAt||0)) DB.settings={...S(), ...inSet};
+  if(inSet && (inSet.updatedAt||0)>(S().updatedAt||0)) DB.settings=mergeSettings(S(), inSet);
   save(); renderAll(); return {added, updated};
 }
 document.getElementById('btn-export').addEventListener('click',()=>{
@@ -2942,21 +3005,29 @@ const FIREBASE_CONFIG = {
 
 window.Sync = (function(){
   const KINDS={smoke:'smokes', craving:'cravings', whycard:'whyCards', nrt:'nrtLogs', checkin:'checkins'};
-  const MARK_KEY=LS_KEY+'.pushmark';
+  const MARK_KEY=LS_KEY+'.pushmark';   // set after this device's first push; absent = never synced
   let F=null, auth=null, db=null, user=null, pushTimer=null, applyingRemote=false, lastSyncAt=null, unsubs=[];
+  // Per sign-in: nothing is pushed until the cloud's copy has been read, so a fresh device can't overwrite the account
+  let neverSynced=false, recordsReady=false, settingsReady=false, remoteSettingsExist=false, remoteSettingsAt=0, pushChain=Promise.resolve();
 
   function slotHtml(){
     if(!FIREBASE_CONFIG) return '<p class="mono" style="font-size:.74rem;color:var(--ink-3)">LOCAL-ONLY MODE.</p>';
+    if(IS_DEMO) return '<p class="mono" style="font-size:.74rem;color:var(--ink-3)">DEMO SANDBOX · SYNC IS OFF HERE.</p>';
     if(!user) return '<button class="btn btn-blue" id="btn-signin" style="font-size:.98rem;padding:10px">SIGN IN WITH GOOGLE</button><p class="mono" style="font-size:.66rem;color:var(--ink-3);margin-top:6px">PRIVATE SYNC ACROSS PHONE &amp; LAPTOP.</p>';
     return `<p class="mono" style="font-size:.74rem;color:var(--ink-2)">SYNC ON · <b>${escapeHtml(user.email||'')}</b>${lastSyncAt?' · '+fmt24(lastSyncAt):''}</p>
-      <button class="btn btn-ghost" id="btn-signout" style="margin-top:8px;font-size:.9rem;padding:9px">SIGN OUT</button>`;
+      <button class="btn btn-ghost" id="btn-signout" style="margin-top:8px;font-size:.9rem;padding:9px">SIGN OUT</button>
+      <button class="btn btn-ghost" id="btn-restore-prev" style="margin-top:8px;font-size:.9rem;padding:9px">RESTORE PREVIOUS SETTINGS</button>
+      <p class="mono" style="font-size:.66rem;color:var(--ink-3);margin-top:6px">THE COPY SAVED IN YOUR ACCOUNT JUST BEFORE THE LAST SETTINGS CHANGE SYNCED.</p>`;
   }
   function renderSlot(){
+    const ob=document.getElementById('ob-restore');
+    if(ob) ob.style.display=(F && auth && !user && !IS_DEMO)?'block':'none';   // setup's SIGN IN TO RESTORE
     const el=document.getElementById('sync-slot'); if(!el) return;
     el.innerHTML=slotHtml();
     const si=document.getElementById('btn-signin'); if(si) si.addEventListener('click',signIn);
     const so=document.getElementById('btn-signout');
     if(so) so.addEventListener('click',async()=>{ await F.signOut(auth); toast('SIGNED OUT · LOCAL DATA KEPT'); });
+    const rp=document.getElementById('btn-restore-prev'); if(rp) rp.addEventListener('click',restorePrev);
   }
   async function boot(){
     if(!FIREBASE_CONFIG || IS_DEMO) return;
@@ -2979,6 +3050,7 @@ window.Sync = (function(){
     }catch(e){ console.warn('sync boot failed:',e); }
   }
   function signIn(){
+    if(!F || !auth){ toast('SYNC STILL LOADING · TRY AGAIN'); return; }
     const provider=new F.GoogleAuthProvider();
     F.signInWithPopup(auth,provider).catch(e=>{
       if(e.code==='auth/popup-blocked') F.signInWithRedirect(auth,provider).catch(e2=>toast('SIGN-IN FAILED: '+e2.code));
@@ -2993,9 +3065,11 @@ window.Sync = (function(){
     if((rec.updatedAt||0)>(cur.updatedAt||0)){ Object.assign(cur,clean); return true; }
     return false;
   }
-  async function pushAll(){
-    if(!user) return;
-    const mark=+localStorage.getItem(MARK_KEY)||0, dirty=[];
+  // Pushes run one at a time
+  function pushAll(){ if(!user) return pushChain; pushChain=pushChain.then(pushNow, pushNow); return pushChain; }
+  async function pushNow(){
+    if(!user || !recordsReady) return;
+    const started=Date.now(), mark=+localStorage.getItem(MARK_KEY)||0, dirty=[];
     for(const [kind,arr] of Object.entries({smoke:DB.smokes, craving:DB.cravings, whycard:DB.whyCards, nrt:DB.nrtLogs, checkin:DB.checkins}))
       for(const r of arr) if((r.updatedAt||0)>mark) dirty.push([kind,r]);
     try{
@@ -3005,33 +3079,85 @@ window.Sync = (function(){
           batch.set(F.doc(db,'users',user.uid,'records',r.id), {...r,kind}, {merge:true});
         await batch.commit();
       }
-      if((S().updatedAt||0)>mark)
-        await F.setDoc(F.doc(db,'users',user.uid,'meta','settings'), S(), {merge:false});
-      localStorage.setItem(MARK_KEY, String(Date.now()));
+      // Settings go up only once the cloud's copy has been read, and only if ours is newer
+      if(settingsReady && (!remoteSettingsExist || (S().updatedAt||0) > remoteSettingsAt)){
+        const sref=F.doc(db,'users',user.uid,'meta','settings');
+        if(remoteSettingsExist){
+          const cur=await F.getDoc(sref);   // keep the copy we replace, for RESTORE PREVIOUS SETTINGS
+          if(cur.exists()) await F.setDoc(F.doc(db,'users',user.uid,'meta','settings-prev'), {settings:cur.data(), savedAt:Date.now()});
+        }
+        const out={...S()};
+        await F.setDoc(sref, out, {merge:false});
+        remoteSettingsExist=true; remoteSettingsAt=out.updatedAt||0;
+      }
+      localStorage.setItem(MARK_KEY, String(started));
       lastSyncAt=Date.now(); renderSlot();
     }catch(e){ console.warn('push failed:',e); }
   }
   function startSync(){
-    pushAll();
-    unsubs.push(F.onSnapshot(F.collection(db,'users',user.uid,'records'), snap=>{
+    neverSynced=!localStorage.getItem(MARK_KEY);
+    recordsReady=!neverSynced; settingsReady=false; remoteSettingsExist=false; remoteSettingsAt=0;
+    pushAll();   // a device that has synced before pushes its new records now; a fresh one waits for the cloud
+    unsubs.push(F.onSnapshot(F.collection(db,'users',user.uid,'records'), {includeMetadataChanges:true}, snap=>{
       applyingRemote=true; let changed=false;
       snap.docChanges().forEach(ch=>{ if(mergeRecord(ch.doc.data().kind, ch.doc.data())) changed=true; });
+      if(!recordsReady && !snap.metadata.fromCache){
+        // first server answer on a fresh device: drop setup's starter why-cards the account already has
+        const remote=snap.docs.map(d=>d.data());
+        const ids=new Set(snap.docs.map(d=>d.id));
+        const texts=new Set(remote.filter(d=>d.kind==='whycard' && !d.deleted).map(d=>d.text));
+        const n=DB.whyCards.length;
+        DB.whyCards=DB.whyCards.filter(c=>ids.has(c.id) || !texts.has(c.text));
+        if(DB.whyCards.length!==n) changed=true;
+        recordsReady=true;
+      }
       if(changed){ save(); renderAll(); }
       lastSyncAt=Date.now(); applyingRemote=false;
+      if(recordsReady && !localStorage.getItem(MARK_KEY)) pushAll();   // fresh device: now send what it logged
     }, e=>console.warn('records listener:',e)));
-    unsubs.push(F.onSnapshot(F.doc(db,'users',user.uid,'meta','settings'), snap=>{
-      const inc=snap.data();
-      if(inc && (inc.updatedAt||0)>(S().updatedAt||0)){
-        applyingRemote=true; DB.settings={...S(),...inc};
+    unsubs.push(F.onSnapshot(F.doc(db,'users',user.uid,'meta','settings'), {includeMetadataChanges:true}, snap=>{
+      // a cached copy is not an answer for a fresh device, and a cached "nothing" is not an answer for anyone
+      if(!settingsReady && snap.metadata.fromCache && (neverSynced || !snap.exists())) return;
+      const inc=snap.exists()?snap.data():null;
+      if(inc){ remoteSettingsExist=true; remoteSettingsAt=inc.updatedAt||0; }
+      const first=!settingsReady; settingsReady=true;
+      if(first && neverSynced && inc){
+        // fresh device, existing account: the account's settings win outright, Day 1 included
+        applyingRemote=true; DB.settings={...S(), ...inc, resetSetAt:inc.resetSetAt||0};
         if(DB.settings.onboarded) document.getElementById('onboarding').classList.remove('open');
-        save(); renderAll(); applyingRemote=false;
+        save(); renderAll(); applyingRemote=false; toast('RESTORED FROM YOUR ACCOUNT');
+        return;
       }
+      if(first && neverSynced && !inc && !S().onboarded) toast('SIGNED IN · NOTHING SAVED YET · FINISH SETUP');
+      if(inc && (inc.updatedAt||0)>(S().updatedAt||0)){
+        const merged=mergeSettings(S(), inc);
+        applyingRemote=true; DB.settings=merged;
+        if(merged.onboarded) document.getElementById('onboarding').classList.remove('open');
+        save(); renderAll(); applyingRemote=false;
+        if((merged.resetAt||0)!==(inc.resetAt||0)){ S().updatedAt=Date.now(); save(); }   // our Day 1 won: send it back
+        return;
+      }
+      if(first) pushAll();   // ours is newer, or the account has no settings yet
     }, e=>console.warn('settings listener:',e)));
   }
+  async function restorePrev(){
+    if(!user) return;
+    try{
+      const snap=await F.getDoc(F.doc(db,'users',user.uid,'meta','settings-prev'));
+      if(!snap.exists()){ toast('NO EARLIER COPY SAVED YET'); return; }
+      const {settings:prev, savedAt}=snap.data();
+      const mode=(MODES.find(m=>m.id===prev.mode)||{}).name||prev.mode;
+      if(!confirm(`Go back to the settings saved ${fmtStamp(savedAt)}?\n\nDay 1: ${prev.resetAt?fmtStamp(prev.resetAt):'none'}\nMode: ${mode}\nDaily cap: ${prev.cap?prev.cap.value:'-'}\n\nToday's settings become the earlier copy, so you can switch back.`)) return;
+      const t=Date.now();
+      DB.settings={...S(), ...prev, resetSetAt:t, updatedAt:t};   // deliberate: wins on every device
+      save(); renderAll(); renderSettingsExtras(); toast('SETTINGS RESTORED');
+    }catch(e){ console.warn('restore failed:',e); toast('RESTORE FAILED · CHECK CONNECTION'); }
+  }
   function onLocalChange(){ if(!user||applyingRemote) return; clearTimeout(pushTimer); pushTimer=setTimeout(pushAll,800); }
-  return {boot, onLocalChange, renderSlot};
+  return {boot, onLocalChange, renderSlot, signIn};
 })();
 Sync.boot();
+document.getElementById('ob-signin').addEventListener('click',()=>Sync.signIn());
 
 /* ---------- Demo Seed (tagged demo:true) ---------- */
 if(IS_DEMO){
