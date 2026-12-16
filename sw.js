@@ -8,7 +8,7 @@
      stale-while-revalidate. The stylesheet <link> carries crossorigin, so it is a
      CORS response the cache can keep (an opaque one would be skipped).
    Bump CACHE on every release; activate deletes every other cache. */
-const CACHE = 'shwaas-v5'; // app v2.5 (v1 shwaas-v2, v1.1 Sangam shwaas-v3, v2 shwaas-v4)
+const CACHE = 'shwaas-v6'; // app v2.5 + new icon (v1 shwaas-v2, v1.1 Sangam shwaas-v3, v2 shwaas-v4, v2.5 shwaas-v5)
 const CORE = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 const NETWORK_TIMEOUT_MS = 4000; // slow network: fall back to the cached page after this
 
