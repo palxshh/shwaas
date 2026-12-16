@@ -2,9 +2,13 @@
    - Pages (navigations / index.html): network-first, cache fallback, so a new
      GitHub Pages deploy reaches the phone on the next launch instead of hiding
      behind a stale cached copy.
-   - Everything else (icons, manifest, Firebase SDK): stale-while-revalidate.
+   - Google Fonts files (fonts.gstatic.com, versioned and immutable): cache-first,
+     so the Barlow / Plex / Inter faces still load offline.
+   - Everything else (icons, manifest, Firebase SDK, the Google Fonts stylesheet):
+     stale-while-revalidate. The stylesheet <link> carries crossorigin, so it is a
+     CORS response the cache can keep (an opaque one would be skipped).
    Bump CACHE on every release; activate deletes every other cache. */
-const CACHE = 'shwaas-v4'; // app v2 (v1 used shwaas-v2, v1.1 Sangam used shwaas-v3)
+const CACHE = 'shwaas-v5'; // app v2.5 (v1 shwaas-v2, v1.1 Sangam shwaas-v3, v2 shwaas-v4)
 const CORE = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 const NETWORK_TIMEOUT_MS = 4000; // slow network: fall back to the cached page after this
 
@@ -25,11 +29,12 @@ self.addEventListener('activate', e => {
   );
 });
 
-// Cacheable: same-origin + the Firebase SDK CDN. Firebase API calls
+// Cacheable: same-origin, the Firebase SDK CDN and Google Fonts. Firebase API calls
 // (firestore.googleapis.com etc.) are other hosts and never touched.
+const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 function cacheable(url) {
   const u = new URL(url);
-  return u.origin === self.location.origin || u.hostname === 'www.gstatic.com';
+  return u.origin === self.location.origin || u.hostname === 'www.gstatic.com' || FONT_HOSTS.includes(u.hostname);
 }
 
 function isPage(req) {
@@ -97,8 +102,19 @@ function staleWhileRevalidate(e) {
   });
 }
 
+function cacheFirst(e) {
+  return caches.match(e.request).then(cached => cached || fetch(e.request).then(res => {
+    if (okToCache(res)) {
+      const clone = res.clone();
+      e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, clone)));
+    }
+    return res;
+  }));
+}
+
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !cacheable(e.request.url)) return;
   if (isPage(e.request)) e.respondWith(networkFirst(e));
+  else if (new URL(e.request.url).hostname === 'fonts.gstatic.com') e.respondWith(cacheFirst(e));
   else e.respondWith(staleWhileRevalidate(e));
 });
