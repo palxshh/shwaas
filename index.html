@@ -2493,7 +2493,9 @@ const HEALTH_MILESTONES = [
   {ms:72*3600e3,      name:'Bronchial airways relax — breathing feels deeper', short:'72 hrs'},
   {ms:14*86400e3,     name:'Circulation & lung function measurably improve', short:'2 wks'},
   {ms:30*86400e3,     name:'Lung cilia rebuild — morning heaviness fades', short:'1 mo'},
-  {ms:90*86400e3,     name:'Daily autopilot rewired — casual urges rare', short:'90 days'},
+  // NHS: "In just 3 to 9 months, coughs, wheezing and breathing problems improve as lung function
+  // increases by up to 10%." (cddft.nhs.uk stop-smoking page, checked 2026-12-16; same figure on Asthma + Lung UK)
+  {ms:90*86400e3,     name:'Cough & wheeze ease as lung function rises (up to 10%)', short:'3 mo'},
   {ms:365*86400e3,    name:'Coronary heart-disease risk cut in half', short:'1 year'},
 ];
 function nextMilestone(since){
